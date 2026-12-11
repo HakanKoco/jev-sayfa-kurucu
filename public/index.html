@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jev Sayfa Kurucu</title>
+<meta name="description" content="Sitenin içeriğini yaz; Jev her bölüm için açık kaynak kütüphanelerden içeriğe uyan hazır bileşeni seçsin ve ana sayfanı kursun.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<a class="skip" href="#calisma">İçeriğe atla</a>
+<header class="bar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="12" height="8" rx="1.5"/><rect x="17" y="5" width="12" height="8" rx="1.5" class="on"/><rect x="3" y="15" width="12" height="12" rx="1.5"/><rect x="17" y="15" width="12" height="5" rx="1.5"/><rect x="17" y="22" width="12" height="5" rx="1.5"/></svg>
+    <div>
+      <b>Jev Sayfa Kurucu</b>
+      <span>İçeriğini yaz, Jev hazır bileşenleri seçsin.</span>
+    </div>
+  </div>
+  <nav class="links" aria-label="Site">
+    <a href="/nasil-calisir">Nasıl çalışır?</a>
+    <a href="https://github.com/HakanKoco/jev-sayfa-kurucu">Kaynak kod</a>
+  </nav>
+</header>
+
+<main id="calisma" class="work">
+  <div class="tabs" role="tablist" aria-label="Çalışma alanı">
+    <button role="tab" id="t-icerik" aria-controls="p-icerik" aria-selected="true">İçerik</button>
+    <button role="tab" id="t-secim" aria-controls="p-secim" aria-selected="false">Jev'in seçimleri <span class="count" id="pickCount"></span></button>
+    <button role="tab" id="t-onizleme" aria-controls="p-onizleme" aria-selected="false" class="only-narrow">Önizleme</button>
+  </div>
+
+  <section class="pane side" id="p-icerik" role="tabpanel" aria-labelledby="t-icerik">
+    <div class="presets">
+      <label for="preset">Örnek içerikle başla</label>
+      <select id="preset"></select>
+    </div>
+    <form id="form" novalidate></form>
+    <details class="json">
+      <summary>İçeriği JSON olarak al ya da yapıştır</summary>
+      <p class="hint">Aynı içeriği başka bir zaman kullanmak için kopyala; ya da hazır bir JSON yapıştırıp uygula.</p>
+      <label class="sr-only" for="json">İçerik JSON</label>
+      <textarea id="json" rows="8" spellcheck="false"></textarea>
+      <div class="row">
+        <button type="button" class="btn ghost" id="jsonCopy">Formdan doldur</button>
+        <button type="button" class="btn ghost" id="jsonApply">JSON'u forma uygula</button>
+      </div>
+      <div id="jsonErr" role="alert"></div>
+    </details>
+    <div class="buildbar">
+      <span id="dirty" class="hint" aria-live="polite"></span>
+      <button type="button" class="btn primary" id="build">Sayfayı kur</button>
+    </div>
+  </section>
+
+  <section class="pane side" id="p-secim" role="tabpanel" aria-labelledby="t-secim" hidden>
+    <div id="picks" aria-live="polite">
+      <p class="empty">Henüz sayfa kurulmadı. İçeriği doldurup <b>Sayfayı kur</b>'a bas.</p>
+    </div>
+  </section>
+
+  <section class="pane stage" id="p-onizleme" role="tabpanel" aria-labelledby="t-onizleme">
+    <div class="stagebar">
+      <div class="seg" role="radiogroup" aria-label="Önizleme genişliği">
+        <label><input type="radio" name="device" value="masaustu" checked><span>Masaüstü</span></label>
+        <label><input type="radio" name="device" value="mobil"><span>Mobil</span></label>
+      </div>
+      <span class="who" id="who"></span>
+      <div class="row">
+        <button type="button" class="btn ghost" id="open" disabled>Yeni sekmede aç</button>
+        <button type="button" class="btn" id="download" disabled>HTML indir</button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="frameBox" id="frameBox">
+        <iframe id="frame" title="Oluşturulan ana sayfanın önizlemesi" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+      </div>
+      <p class="empty" id="frameEmpty">Önizleme burada görünecek.</p>
+    </div>
+    <div id="health"></div>
+  </section>
+</main>
+
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

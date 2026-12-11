@@ -1,0 +1,66 @@
+// Testler için sahte Jev (System One) ve sahte Gemini sunucuları.
+// Sahte Jev, her "bolum_*" sorusunda içerikle en çok ortak kelimesi olan adayı seçer ve olasılık dağılımı döner;
+// gerçek Jev'in kararını taklit etmez, yalnızca uçtan uca akışı ve cevap biçimini test etmek içindir.
+//   node test/mocks.mjs   → Jev 8787, Gemini 8790
+import http from "node:http";
+
+const words = (s) => new Set((s || "").toLocaleLowerCase("tr").match(/[\p{L}\d]{4,}/gu) || []);
+
+export function jevAnswer(body) {
+  const stateWords = words(JSON.stringify(body.state));
+  const answers = {};
+  for (const [name, q] of Object.entries(body.questions || {})) {
+    const ids = Object.keys(q.criteria || {});
+    if (q.type !== "choice" || !ids.length) continue;
+    const score = ids.map((id) => [...words(q.criteria[id])].filter((w) => stateWords.has(w)).length + 1);
+    const sum = score.reduce((a, b) => a + b, 0);
+    const probabilities = Object.fromEntries(ids.map((id, i) => [id, +(score[i] / sum).toFixed(3)]));
+    const best = ids[score.indexOf(Math.max(...score))];
+    answers[name] = { type: "choice", choice: best, confidence: probabilities[best], probabilities };
+  }
+  return { model: body.model || "mock-jev", answers, usage: { input_tokens: 0, output_tokens: 0 } };
+}
+
+const json = (res, status, obj) => {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(obj));
+};
+const readBody = async (req) => {
+  let raw = "";
+  for await (const c of req) raw += c;
+  return JSON.parse(raw || "{}");
+};
+
+/** mode: "ok" | "down" (500) | "badkey" (401) */
+export function startJev(port = 8787, { key = "test-jev" } = {}) {
+  const server = http.createServer(async (req, res) => {
+    if (req.method !== "POST" || !req.url.endsWith("/v1/systemone")) return json(res, 404, {});
+    if (server.mode === "down") return json(res, 500, { error: { message: "down" } });
+    if (req.headers.authorization !== `Bearer ${key}`) return json(res, 401, { error: { message: "invalid api key" } });
+    const body = await readBody(req);
+    server.lastRequest = body;
+    json(res, 200, jevAnswer(body));
+  });
+  server.mode = "ok";
+  return new Promise((r) => server.listen(port, "127.0.0.1", () => r(server)));
+}
+
+/** Gemini: enum şemasındaki son seçeneği seçer (Jev'den farklı olsun diye). "busy-model" yolunda 503 döner. */
+export function startGemini(port = 8790) {
+  const server = http.createServer(async (req, res) => {
+    if (req.headers["x-goog-api-key"] !== "test-gemini") return json(res, 403, { error: { message: "bad key" } });
+    if (req.url.includes("busy-model")) return json(res, 503, { error: { code: 503, message: "high demand" } });
+    const body = await readBody(req);
+    server.lastRequest = body;
+    const props = body.generationConfig.responseSchema.properties;
+    const out = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.enum.at(-1)]));
+    json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] });
+  });
+  return new Promise((r) => server.listen(port, "127.0.0.1", () => r(server)));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  await startJev(8787);
+  await startGemini(8790);
+  console.log("Sahte Jev: http://127.0.0.1:8787/v1/systemone · Sahte Gemini: http://127.0.0.1:8790");
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nasıl çalışır? Jev Sayfa Kurucu</title>
+<meta name="description" content="Jev Sayfa Kurucu, içeriğine göre açık kaynak kütüphanelerden hazır bileşen seçip ana sayfanı kurar. Seçimin nasıl yapıldığı ve bileşen havuzu.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+  .doc { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .doc h1 { font: 600 34px/1.15 var(--baslik); margin: 0 0 12px; }
+  .doc h2 { font: 600 22px/1.25 var(--baslik); margin: 40px 0 10px; }
+  .doc h3 { font: 600 17px/1.3 var(--baslik); margin: 24px 0 6px; }
+  .doc p, .doc li { max-width: 68ch; }
+  .doc .lead { font-size: 17px; color: var(--soluk); }
+  .doc ol.flow { padding-left: 22px; }
+  .doc ol.flow li { margin-bottom: 10px; }
+  .doc table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .doc th, .doc td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--cizgi); }
+  .doc th { font-weight: 600; }
+  .doc td small { display: block; color: var(--soluk); }
+  .doc .mark { background: var(--isaret); padding: 0 3px; }
+  .doc code { font-size: 13px; background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 4px; padding: 0 4px; }
+  .doc .back { display: inline-block; margin-top: 8px; }
+  .lib { display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/" style="text-decoration:none;color:inherit">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="12" height="8" rx="1.5"/><rect x="17" y="5" width="12" height="8" rx="1.5" class="on"/><rect x="3" y="15" width="12" height="12" rx="1.5"/><rect x="17" y="15" width="12" height="5" rx="1.5"/><rect x="17" y="22" width="12" height="5" rx="1.5"/></svg>
+    <div><b>Jev Sayfa Kurucu</b><span>İçeriğini yaz, Jev hazır bileşenleri seçsin.</span></div>
+  </a>
+  <nav class="links" aria-label="Site">
+    <a href="/">Kurucuya dön</a>
+    <a href="https://github.com/HakanKoco/jev-sayfa-kurucu">Kaynak kod</a>
+  </nav>
+</header>
+<main class="doc">
+  <h1>Nasıl çalışır?</h1>
+  <p class="lead">Sen sitenin içeriğini yazarsın. Jev, açık kaynak bileşen kütüphanelerinden seçilmiş adaylar arasından her bölüm için içeriğe en uygun olanı seçer. Seçilen bileşenler senin metinlerinle doldurulur ve tek bir HTML dosyası olarak indirilir.</p>
+
+  <h2>Bir sayfanın kurulması</h2>
+  <ol class="flow">
+    <li><b>İçerik.</b> Formda marka, giriş, özellikler, adımlar, rakamlar, grafik, fiyatlar, sık sorulanlar, çağrı ve alt bilgi bölümlerini doldurursun. Doldurmadığın isteğe bağlı bölümler sayfaya girmez.</li>
+    <li><b>Ölçüm.</b> Kod içerikten sayılabilen özellikleri çıkarır: kaç özellik var, açıklamalar ne uzunlukta, görsel verilmiş mi, grafik etiketleri ay ya da yıl mı, kaç fiyat paketi var.</li>
+    <li><b>Eleme.</b> Kesin kurallar, sayfayı bozacak adayları soruya hiç koymaz. Örneğin dört sütunlu bir ızgaraya 6 özellik konmaz (son satır yarım kalır), görsel verdiysen görsel gösteremeyen giriş bileşenleri elenir. Elenen her aday ve nedeni seçim listesinde görünür.</li>
+    <li><b>Seçim.</b> Birden çok aday kalan her bölüm için Jev'e tek bir seçim sorusu gider. Soruda içeriğin özeti ve her adayın ne zaman uygun olduğunu anlatan kısa bir ölçüt vardır. Jev adaylardan birini seçer ve her aday için bir olasılık verir. Seçim listesinde <span class="mark">işaretli</span> satır Jev'in seçtiği bileşendir.</li>
+    <li><b>Yedek.</b> Jev cevap veremezse ya da güveni %40'ın altındaysa o bölümde kural puanı en yüksek aday kullanılır ve bu açıkça yazılır. Jev hiç ulaşılamazsa sunucu aynı soruları aynı aday listesiyle Gemini'ye sorar.</li>
+    <li><b>Doldurma.</b> Seçilen bileşenin HTML'i tarayıcıda açılır; başlıklar, listeler, düğmeler ve görseller senin içeriğinle değiştirilir. Fazla öğeler silinir, eksikler ilk öğe kopyalanarak eklenir. Marka rengi bileşenlerin renk ölçeğine bağlanır.</li>
+    <li><b>Sonuç.</b> Beğenmediğin bir seçimi listeden başka bir adaya tıklayarak değiştirebilirsin. HTML indir düğmesi, CSS'i gömülü tek bir dosya verir; dosyada bileşenlerin kaynak ve lisans bilgisi yorum olarak durur.</li>
+  </ol>
+
+  <h3>Model ne yapmaz?</h3>
+  <p>Model metin yazmaz ve HTML üretmez. Sayfadaki her kelime senin yazdığındır, her bileşen kütüphanenin kendi kodudur. Modelin tek işi, kod tarafından hazırlanmış kısa bir aday listesinden birini seçmektir. Bu yüzden çıktı her zaman geçerli HTML'dir ve tasarım tutarlılığı kütüphanelerden gelir.</p>
+
+  <h3>Anahtarlar nerede?</h3>
+  <p>Jev ve Gemini anahtarları yalnızca sunucudaki ortam değişkenlerinde durur. Tarayıcıya gönderilmez; tarayıcı yalnızca <code>/api/compose</code> adresine içeriği gönderir ve seçimleri alır.</p>
+
+  <h2>Bileşen havuzu</h2>
+  <p>Her bölüm için elle seçilmiş adaylar. Tablo, sitenin kullandığı katalogdan oluşturulur.</p>
+  <div id="havuz"><p class="hint">Yükleniyor…</p></div>
+
+  <h2>Kütüphaneler ve lisanslar</h2>
+  <div class="lib">
+    <p><b>HyperUI</b>: Mark Mead, MIT lisansı. Tailwind CSS ile yazılmış HTML bileşenleri. <a href="https://github.com/markmead/hyperui">github.com/markmead/hyperui</a></p>
+    <p><b>Meraki UI</b>: Khatab Wedaa, MIT lisansı. Tailwind CSS bileşenleri; etkileşim gerektirenler (Alpine.js) havuza alınmadı. <a href="https://github.com/merakiuilabs/merakiui">github.com/merakiuilabs/merakiui</a></p>
+    <p><b>Charts.css</b>: Rami Yushuvaev, MIT lisansı. Yalnızca CSS ile çizilen grafikler; veriler gerçek bir HTML tablosu olarak durur, ekran okuyucular okuyabilir. <a href="https://github.com/ChartsCSS/charts.css">github.com/ChartsCSS/charts.css</a></p>
+    <p><b>Tailwind CSS</b>: MIT lisansı. Bileşenlerin kullandığı sınıflar tek bir CSS dosyasına derlenir.</p>
+  </div>
+  <a class="back" href="/">Kurucuya dön</a>
+</main>
+<script type="module">
+  import { CATALOG } from "/shared/catalog.js";
+  import { SECTIONS, SECTION_LABEL } from "/shared/content.js";
+  const el = (t, txt) => Object.assign(document.createElement(t), txt != null ? { textContent: txt } : {});
+  const table = el("table");
+  const head = el("tr");
+  for (const t of ["Bölüm", "Bileşen", "Ne zaman uygun?"]) head.append(el("th", t));
+  const thead = el("thead");
+  thead.append(head);
+  table.append(thead);
+  const body = table.appendChild(el("tbody"));
+  for (const sec of SECTIONS) {
+    const list = CATALOG.filter((c) => c.section === sec);
+    list.forEach((c, i) => {
+      const tr = el("tr");
+      if (i === 0) { const th = el("th", SECTION_LABEL[sec]); th.rowSpan = list.length; th.scope = "rowgroup"; tr.append(th); }
+      const td = el("td", c.ad);
+      td.append(el("small", `${c.kutuphane}, ${c.kaynak}`));
+      tr.append(td, el("td", c.olcut));
+      body.append(tr);
+    });
+  }
+  const p = el("p", `Toplam ${CATALOG.length} aday.`);
+  p.className = "hint";
+  document.getElementById("havuz").replaceChildren(table, p);
+</script>
+</body>
+</html>

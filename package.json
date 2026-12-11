@@ -1,0 +1,23 @@
+{
+  "name": "jev-sayfa-kurucu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jev ile hazır bileşen kütüphanelerinden (HyperUI, Meraki UI, Charts.css) içeriğe uygun ana sayfa kuran araç",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "mock": "node test/mocks.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "build:css": "node scripts/build-css.mjs",
+    "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs",
+    "test:e2e": "node test/e2e.test.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "linkedom": "^0.18.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

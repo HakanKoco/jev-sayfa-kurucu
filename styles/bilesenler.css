@@ -1,0 +1,11 @@
+/* Aday bileşenlerin (HyperUI + Meraki UI) ve sayfa kurucunun eklediği sınıfların tek Tailwind derlemesi. */
+@import "tailwindcss" source(none);
+@source "../public/bilesen/hyperui/*.html";
+@source "../public/bilesen/meraki/*.html";
+@source "../public/shared/render.js";
+
+/* Meraki UI Tailwind v3 ile yazıldı; v3'te kenarlık rengi varsayılan olarak gri-200 idi. */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
