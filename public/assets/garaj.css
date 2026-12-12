@@ -115,6 +115,8 @@
   .garaj .stage .who { display: none; }
   .garaj .panel { border-right: 0; display: block; }
   .adim { overflow: visible; }
+  /* odaklanan ya da kaydırılan öğe yapışkan önizlemenin altında kalmasın */
+  .garaj .panel :is(button, input, label, h2, h3, summary) { scroll-margin-top: calc(58dvh + 16px); scroll-margin-bottom: 72px; }
   .adim-alt { position: sticky; bottom: 0; z-index: 3; }
   .baslangic { padding: 20px 12px 40px; }
   .baslangic .kart { padding: 20px 16px; }
