@@ -23,26 +23,33 @@ try {
     assert.deepEqual(await fetch(`${B}/api/health`).then((x) => x.json()), { secici: null, yedek: false });
   });
 
-  await t("compose: Jev her bölüm için adaylardan birini seçer", async () => {
+  await t("compose: Jev önce yönü, sonra üç sayfanın bölümlerini, en son eleştirmeni seçer", async () => {
     env({ JEV_API_KEY: "test-jev", GEMINI_API_KEY: "test-gemini" });
+    jev.requests = [];
     const { status, json } = await post({ content: PRESETS.fatura.icerik });
     assert.equal(status, 200);
     assert.equal(json.provider, "jev");
     assert.equal(json.model, "mock-jev");
     assert.equal(json.uyari, null);
-    const sent = jev.lastRequest;
-    assert.ok(Object.keys(sent.questions).every((k) => k.startsWith("bolum_")));
-    assert.equal(sent.questions.bolum_grafik.type, "choice");
-    assert.deepEqual(Object.keys(sent.questions.bolum_grafik.criteria), ["grafik_sutun", "grafik_cubuk", "grafik_alan"]);
-    assert.equal(sent.state.marka, "Defterim");
-    for (const [sec, p] of Object.entries(json.picks)) {
-      assert.ok(p.adaylar.includes(p.id), sec);
-      if (p.adaylar.length > 1) {
-        assert.ok(p.kaynak === "jev" || (p.kaynak === "kural" && p.guven < 0.4), `${sec}: ${p.kaynak} ${p.guven}`);
-        assert.ok(p.olasiliklar && Math.abs(Object.values(p.olasiliklar).reduce((a, b) => a + b, 0) - 1) < 0.01, `${sec}: olasılıklar`);
-      } else assert.equal(p.kaynak, "tek");
+    assert.equal(jev.requests.length, 3, "üç istek: yön, bölümler, eleştirmen");
+    const [q1, q2, q3] = jev.requests.map((r) => r.questions);
+    assert.deepEqual(Object.keys(q1), ["yon"]);
+    assert.equal(Object.keys(q1.yon.criteria).length, 8);
+    assert.ok(Object.keys(q2).every((k) => /^s[0-2]_\w+$/.test(k)));
+    assert.deepEqual(Object.keys(q3.elestirmen.criteria), ["a", "b", "c"]);
+    assert.equal(jev.requests[0].state.marka, "Defterim");
+    assert.equal(json.sayfalar.length, 3);
+    assert.equal(new Set(json.sayfalar.map((s) => s.yon)).size, 3, "üç farklı yön");
+    assert.deepEqual(json.yon.yonler, json.sayfalar.map((s) => s.yon));
+    assert.ok(json.elestirmen.secim >= 0 && json.elestirmen.secim < 3);
+    for (const sf of json.sayfalar) {
+      for (const [sec, p] of Object.entries(sf.picks)) {
+        assert.ok(p.adaylar.includes(p.id), sec);
+        assert.ok(["jev", "kural", "tek", "ritim"].includes(p.kaynak), `${sec}: ${p.kaynak}`);
+      }
+      assert.ok(sf.zeminler.giris && sf.ozgunluk.puan >= 0);
     }
-    assert.ok(Object.values(json.picks).filter((p) => p.kaynak === "jev").length >= 3, "seçimlerin çoğu Jev'den");
+    assert.ok(json.sayfalar.flatMap((s) => Object.values(s.picks)).filter((p) => p.kaynak === "jev").length >= 3, "seçimlerin bir kısmı Jev'den");
     assert.doesNotMatch(JSON.stringify(json), /test-jev|test-gemini/, "anahtar cevapta olmamalı");
   });
 
@@ -59,9 +66,9 @@ try {
     assert.equal(status, 200);
     assert.equal(json.provider, "gemini");
     const props = gem.lastRequest.generationConfig.responseSchema.properties;
-    assert.deepEqual(props.bolum_cagri.enum.sort(), ["cagri_gorsel", "cagri_kart"]);
-    assert.equal(json.picks.cagri.id, "cagri_kart", "sahte Gemini son seçeneği seçer");
-    assert.equal(json.picks.cagri.kaynak, "jev", "model seçimi olarak işaretlenir");
+    assert.deepEqual(Object.keys(props), ["elestirmen"], "son soru eleştirmen");
+    assert.equal(json.elestirmen.secim, 2, "sahte Gemini son seçeneği seçer");
+    assert.equal(json.elestirmen.kaynak, "jev", "model seçimi olarak işaretlenir");
   });
 
   await t("compose: hiçbir model cevap vermezse kurallarla seçilir ve uyarı yazılır", async () => {
@@ -70,8 +77,11 @@ try {
     assert.equal(status, 200);
     assert.equal(json.provider, null);
     assert.match(json.uyari, /kurallara göre/);
-    assert.ok(Object.values(json.picks).every((p) => p.kaynak === "kural" || p.kaynak === "tek"));
-    assert.equal(json.picks.grafik.id, "grafik_cubuk");
+    assert.equal(json.yon.kaynak, "kural");
+    assert.equal(json.sayfalar[0].yon, "zanaat", "kahveci için kural: sıcak zanaat");
+    assert.ok(json.sayfalar.every((sf) => Object.values(sf.picks).every((p) => ["kural", "tek", "ritim"].includes(p.kaynak))));
+    assert.equal(json.sayfalar[0].picks.grafik.id, "grafik_cubuk");
+    assert.equal(json.elestirmen.kaynak, "kural");
     jev.mode = "ok";
   });
 

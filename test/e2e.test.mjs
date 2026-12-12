@@ -7,6 +7,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { startJev } from "./mocks.mjs";
 import { startDevServer } from "../dev-server.mjs";
+import { yonlendir } from "./yonlendir.mjs";
 
 const { chromium } = createRequire(import.meta.url)(process.env.PW_PATH || "playwright");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -15,18 +16,13 @@ const tmp = path.join(root, "test/out");
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(tmp, { recursive: true });
 Object.assign(process.env, { JEV_URL: "http://127.0.0.1:8797/v1/systemone", JEV_API_KEY: "test-jev", JEV_MODEL: "mock-jev", GEMINI_API_KEY: "" });
+// Ağ yok: Google Fonts istekleri @fontsource paketlerine, görseller yerel fotoğrafa yönlendirilir (test/onizleme.mjs)
 const jev = await startJev(8797);
 const web = await startDevServer(3017);
 const B = "http://127.0.0.1:3017";
 
 const LEFTOVER = /Northwind|Lorem|ipsum|Get Started|Learn More|Login|Register|Opening hours|Back to top|Toggle menu|Choose plan|Monthly|Start project/i;
-// Test ortamında dış ağ yok: yazı tipleri atlanır, Unsplash görselleri yerine yerel bir bulanık fotoğraf verilir.
-const OFFLINE = /fonts\.(googleapis|gstatic)\.com/;
-const FOTO = fs.readFileSync(path.join(root, "test/fixtures/foto.jpg"));
-const offline = (pg) => Promise.all([
-  pg.route(OFFLINE, (r) => r.abort()),
-  pg.route(/images\.unsplash\.com/, (r) => r.fulfill({ status: 200, contentType: "image/jpeg", body: FOTO })),
-]);
+const offline = (pg) => yonlendir(pg);
 const browser = await chromium.launch();
 const errors = [];
 // Bir eylemden sonra önizlemenin yeniden yüklenmesini bekler (uygulama her yüklemede body[data-onizleme] sayacını artırır).
@@ -55,9 +51,13 @@ try {
     assert.equal(await p.inputValue('#form input[required]'), marka, `${preset}: form doldu`);
     const secs = await p.$$eval("#picks .cat > li", (l) => l.map((x) => x.dataset.sec));
     assert.ok(secs.length >= 7, `${preset}: ${secs.length} bölüm`);
+    assert.equal(await p.locator("#picks .aday").count(), 3, `${preset}: üç aday sayfa`);
+    assert.doesNotMatch(await p.textContent("#picks"), /cevap veremedi|cevap vermediği/, `${preset}: sahte Jev cevap vermeli`);
+    assert.equal(await p.locator("#picks .aday .rozet").count(), 1, `${preset}: Jev'in önerisi işaretli`);
     assert.doesNotMatch(await p.textContent("#picks"), /\bnull\b|undefined|NaN/);
     assert.doesNotMatch(await p.evaluate(() => document.querySelector("#form").innerText), /\bnull\b|undefined|NaN/, `${preset}: formda boş değer yazısı`);
     if (preset === "fatura" || preset === "kafe") assert.match(html, /class="charts-css/);
+    assert.match(html, /<body data-yon="(editoryal|zanaat|teknik|oyunbaz|sakin|afis|dogal|kurumsal)">/);
     // Oluşturulan sayfa: tamamının ekran görüntüsü ve taşma kontrolü (ayrı sekmede, gerçek genişlikte)
     const g = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await offline(g);
@@ -112,7 +112,7 @@ try {
   const t2 = await frameText(p);
   assert.match(t2, /Mahallenin en sakin kahvecisi/);
   assert.match(t2, /Sessiz saatler/);
-  assert.equal(await p.getAttribute("#t-secim", "aria-selected"), "true", "kurunca seçimler sekmesi açılır");
+  assert.equal(await p.getAttribute("#t-secim", "aria-selected"), "true", "kurunca aday sayfalar sekmesi açılır");
   assert.equal(await p.textContent("#dirty"), "");
   console.log("  ✓ formdan düzenleme");
 
@@ -123,6 +123,18 @@ try {
   await rebuilt(p, () => p.click("#build"));
   assert.equal(await p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.getElementById("sss"))), false);
   console.log("  ✓ bölüm kaldırma");
+
+  // Aday sayfalar arasında geçiş ve tasarım yönünü elle değiştirme
+  const yonOf = () => p.evaluate(() => document.querySelector("#frame").contentDocument.body.dataset.yon);
+  const y0 = await yonOf();
+  const diger = p.locator('#picks .aday[aria-checked="false"]').first();
+  await rebuilt(p, () => diger.click());
+  assert.notEqual(await yonOf(), y0, "başka aday sayfa başka yönde");
+  const hedefYon = (await p.$$eval("#yonSec option", (o) => o.map((x) => x.value))).find((v) => v !== y0);
+  await rebuilt(p, () => p.selectOption("#yonSec", hedefYon));
+  assert.equal(await yonOf(), hedefYon);
+  assert.match(await p.textContent("#picks"), /Yön değişince kurala göre|Tek uygun aday/);
+  console.log("  ✓ aday sayfa ve tasarım yönü değiştirme");
 
   // Elle değiştirme: grafik bölümünde seçili olmayan bir adaya tıkla
   const other = p.locator('#picks li[data-sec="grafik"] .cand[aria-checked="false"]').first();
@@ -147,7 +159,9 @@ try {
   assert.equal(dl.suggestedFilename(), "kose-kahve-ana-sayfa.html");
   const file = fs.readFileSync(await dl.path(), "utf8");
   assert.match(file, /<style>/);
-  assert.match(file, /HyperUI \(MIT/);
+  assert.match(file, /\(MIT\)/);
+  assert.match(file, /--y-font-baslik/, "tasarım yönü CSS'i gömülü");
+  assert.ok(file.length < 140_000, `kullanılmayan CSS atılmalı (${file.length} bayt)`);
   assert.doesNotMatch(file, /src="\/(?!\/)/);
   console.log("  ✓ HTML indirme");
 
@@ -157,6 +171,7 @@ try {
   await p.click("#t-secim");
   await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(out, "kurucu-secimler.png") });
+  await p.locator("#frameBox").screenshot({ path: path.join(out, "ornek-sayfa.png") });
   await p.click("#t-icerik");
   await p.screenshot({ path: path.join(out, "kurucu-form.png") });
   await p.setViewportSize({ width: 390, height: 844 });
@@ -174,7 +189,9 @@ try {
   await offline(n);
   await n.goto(`${B}/nasil-calisir`);
   await n.waitForSelector("#havuz table");
-  assert.equal(await n.locator("#havuz tbody tr").count(), 35);
+  assert.equal(await n.locator("#havuz tbody tr").count(), 12);
+  assert.match(await n.textContent("#havuz"), /Toplam \d{3} bileşen/);
+  assert.equal(await n.locator("#yonler dt").count(), 8);
   const ovn = await n.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ovn <= 1, `nasıl çalışır mobilde ${ovn}px taşıyor`);
   await n.close();

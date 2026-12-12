@@ -1,14 +1,33 @@
-// POST /api/compose — içeriğe göre her bölüm için hazır bileşen seçer (HyperUI, Meraki UI, Charts.css).
-// Jev (System One) her bölüm için sabit aday havuzundan birini seçer; Jev yoksa ya da güveni düşükse
-// kural puanı en yüksek aday kullanılır ve bu cevapta açıkça belirtilir. Sayfa HTML'i tarayıcıda birleştirilir.
+// POST /api/compose — içeriğe göre üç aday ana sayfa kurar ve Jev'e en iyisini seçtirir.
+//  1. Jev tasarım yönünü seçer (8 yönden; en olası üçü alınır).
+//  2. Her yön için her bölümde kod uygun bileşenleri eler ve yöne göre 5 aday sıralar; Jev birini seçer.
+//  3. Kod sayfa ritmini düzeltir, zeminleri dağıtır, özgünlük puanını hesaplar.
+//  4. Jev eleştirmen olarak üç sayfadan birini seçer.
+// Jev'e ulaşılamazsa sorular Gemini'ye sorulur; o da olmazsa kurallar seçer ve cevapta açıkça yazılır.
+// Sayfa HTML'i tarayıcıda birleştirilir.
 import { withApi } from "../lib/http.js";
 import { textAsk, ProviderError } from "../lib/providers.js";
-import { validateContent, contentStats, ContentError } from "../public/shared/content.js";
-import { eligibility, buildComposeState, buildComposeQuestions, interpretPicks } from "../public/shared/secim.js";
+import { validateContent, ContentError, SECTION_LABEL } from "../public/shared/content.js";
+import { buildState, yonSorusu, ucYon, bolumSorulari, sayfaKur, elestirmenSorusu, elestirmenOku, hazirla, listeler } from "../public/shared/secim.js";
 
 const CONTEXT =
-  "Aşağıda bir web sitesi ana sayfasının içeriği ve içerikten ölçülen özellikler var. Her soru bir bölüm için aday bileşenleri listeliyor. " +
-  "İçeriğin konusuna, tonuna ve ölçülerine en uygun adayı seç. YALNIZCA verilen seçeneklerden birini seç.";
+  "Aşağıda bir web sitesi ana sayfasının içeriği ve içerikten ölçülen özellikler var. Bu sayfa hazır bileşen kütüphanelerinden kurulacak. " +
+  "Amacımız, yapay zekâ ile üretilmiş sitelerin sıradan görünümünden uzak, bir tasarımcının elinden çıkmış gibi duran bir sayfa. " +
+  "YALNIZCA verilen seçeneklerden birini seç.";
+
+async function sor(state, questions, durum) {
+  if (!Object.keys(questions).length) return {};
+  try {
+    const r = await textAsk(state, questions, { context: CONTEXT });
+    durum.provider ||= r.provider;
+    durum.model ||= r.model;
+    return r.answers || {};
+  } catch (e) {
+    if (!(e instanceof ProviderError)) throw e;
+    durum.uyari ||= `Model şu an cevap veremedi (${e.message}); kalan seçimler kurallara göre yapıldı.`;
+    return {};
+  }
+}
 
 export default withApi(
   async (body) => {
@@ -19,23 +38,25 @@ export default withApi(
       if (e instanceof ContentError) throw Object.assign(new Error(e.message), { status: 400 });
       throw e;
     }
-    const stats = contentStats(content);
-    const elig = eligibility(content, stats);
-    const questions = buildComposeQuestions(content, elig);
-    let answers = {};
-    let provider = null;
-    let model = null;
-    let uyari = null;
-    if (Object.keys(questions).length) {
-      try {
-        ({ answers, provider, model } = await textAsk(buildComposeState(content, stats), questions, { context: CONTEXT }));
-      } catch (e) {
-        if (!(e instanceof ProviderError)) throw e;
-        uyari = `Model şu an cevap veremedi (${e.message}); bileşenler kurallara göre seçildi.`;
-      }
-    }
-    const picks = interpretPicks(content, answers, { stats, elig });
-    return { provider, model, uyari, content, picks };
+    const durum = { provider: null, model: null, uyari: null };
+    const state = buildState(content);
+    const { s, secs } = hazirla(content);
+
+    // 1. tasarım yönü
+    const yonCevap = await sor(state, yonSorusu(), durum);
+    const yon = ucYon(yonCevap.yon, content);
+
+    // 2. bölümler (üç yön için tek istekte)
+    const L = listeler(content, s, secs, yon.yonler);
+    const bolumCevap = await sor({ ...state, yonler: yon.yonler }, bolumSorulari(content, yon.yonler, L), durum);
+    const sayfalar = yon.yonler.map((y, i) => sayfaKur(i, y, content, s, L, bolumCevap));
+
+    // 3. eleştirmen
+    const elCevap = await sor(state, elestirmenSorusu(sayfalar), durum);
+    const elestirmen = elestirmenOku(elCevap.elestirmen, sayfalar);
+
+    const eksik = secs.filter((sec) => !L[0][sec]).map((sec) => SECTION_LABEL[sec]);
+    return { ...durum, content, yon, sayfalar, elestirmen, eksik };
   },
   { route: "compose", maxBytes: 60_000 },
 );

@@ -12,9 +12,11 @@ export function jevAnswer(body) {
   for (const [name, q] of Object.entries(body.questions || {})) {
     const ids = Object.keys(q.criteria || {});
     if (q.type !== "choice" || !ids.length) continue;
-    const score = ids.map((id) => [...words(q.criteria[id])].filter((w) => stateWords.has(w)).length + 1);
-    const sum = score.reduce((a, b) => a + b, 0);
-    const probabilities = Object.fromEntries(ids.map((id, i) => [id, +(score[i] / sum).toFixed(3)]));
+    // ortak kelime sayısı; eşitlikte ilk seçenek biraz öne çıkar. Olasılıklar softmax ile (gerçek modele benzer güven)
+    const score = ids.map((id, i) => [...words(q.criteria[id])].filter((w) => stateWords.has(w)).length + (i === 0 ? 0.6 : 0));
+    const ex = score.map((x) => Math.exp(1.6 * x));
+    const sum = ex.reduce((a, b) => a + b, 0);
+    const probabilities = Object.fromEntries(ids.map((id, i) => [id, +(ex[i] / sum).toFixed(3)]));
     const best = ids[score.indexOf(Math.max(...score))];
     answers[name] = { type: "choice", choice: best, confidence: probabilities[best], probabilities };
   }
@@ -39,6 +41,7 @@ export function startJev(port = 8787, { key = "test-jev" } = {}) {
     if (req.headers.authorization !== `Bearer ${key}`) return json(res, 401, { error: { message: "invalid api key" } });
     const body = await readBody(req);
     server.lastRequest = body;
+    (server.requests ||= []).push(body);
     json(res, 200, jevAnswer(body));
   });
   server.mode = "ok";

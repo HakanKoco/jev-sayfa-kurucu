@@ -1,7 +1,7 @@
 // Jev Sayfa Kurucu: içerik şeması, doğrulama ve içerik ölçümleri.
 // İçerik Türkçe anahtarlarla yazılır; model metin yazmaz, yalnızca bileşen seçer. Metnin tamamı kullanıcıdan gelir.
 
-export const SECTIONS = ["ust", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "fiyatlar", "sss", "cagri", "alt"];
+export const SECTIONS = ["ust", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "galeri", "yorumlar", "ekip", "fiyatlar", "sss", "cagri", "alt"];
 
 export const SECTION_LABEL = {
   ust: "Üst menü",
@@ -10,6 +10,9 @@ export const SECTION_LABEL = {
   adimlar: "Adımlar",
   rakamlar: "Rakamlar",
   grafik: "Grafik",
+  galeri: "Galeri",
+  yorumlar: "Yorumlar",
+  ekip: "Ekip",
   fiyatlar: "Fiyatlar",
   sss: "Sık sorulanlar",
   cagri: "Çağrı",
@@ -51,7 +54,10 @@ export function validateContent(raw) {
   const c = {};
   c.marka = str(raw.marka, 60);
   if (!c.marka) throw new ContentError('"marka" alanı boş olamaz.');
-  c.renk = /^#[0-9a-f]{6}$/i.test(raw.renk || "") ? raw.renk.toLowerCase() : "#4f46e5";
+  // Marka rengi isteğe bağlı: verilmezse (ya da renkOzel=false ise) rengi tasarım yönü belirler
+  const renkVar = /^#[0-9a-f]{6}$/i.test(raw.renk || "");
+  c.renk = renkVar ? raw.renk.toLowerCase() : "#2b44b8";
+  c.renkOzel = renkVar && raw.renkOzel !== false;
   c.menu = links(raw.menu, 7);
   c.dugme = link(raw.dugme);
 
@@ -106,6 +112,9 @@ export function validateContent(raw) {
       dugme: link(x.dugme),
     };
   }, 4);
+  c.galeri = block(raw.galeri, (x) => (x && safeImage(x.gorsel) ? { gorsel: safeImage(x.gorsel), aciklama: str(x.aciklama, 80) } : null), 12);
+  c.yorumlar = block(raw.yorumlar, (x) => (x && str(x.alinti, 400) && str(x.ad, 60) ? { alinti: str(x.alinti, 400), ad: str(x.ad, 60), unvan: str(x.unvan, 80), gorsel: safeImage(x.gorsel) } : null), 6);
+  c.ekip = block(raw.ekip, (x) => (x && str(x.ad, 60) ? { ad: str(x.ad, 60), unvan: str(x.unvan, 80), metin: str(x.metin, 240), gorsel: safeImage(x.gorsel) } : null), 8);
   c.sss = block(raw.sss, (x) => (x && str(x.soru, 160) && str(x.cevap, 600) ? { soru: str(x.soru, 160), cevap: str(x.cevap, 600) } : null), 10);
 
   const k = raw.cagri;
@@ -162,6 +171,9 @@ export function contentStats(c) {
     const l = c.fiyatlar.liste;
     s.fiyatlar = { sayi: l.length, oneCikan: l.some((x) => x.one_cikan), aciklama: l.some((x) => x.aciklama), ortOzellik: avg(l.map((x) => x.ozellikler.length)) };
   }
+  if (c.galeri) s.galeri = { sayi: c.galeri.liste.length, aciklama: c.galeri.liste.some((x) => x.aciklama) };
+  if (c.yorumlar) s.yorumlar = { sayi: c.yorumlar.liste.length, ortAlinti: avg(c.yorumlar.liste.map((x) => x.alinti.length)), gorsel: c.yorumlar.liste.every((x) => x.gorsel) };
+  if (c.ekip) s.ekip = { sayi: c.ekip.liste.length, gorsel: c.ekip.liste.every((x) => x.gorsel), metin: c.ekip.liste.some((x) => x.metin) };
   if (c.sss) s.sss = { sayi: c.sss.liste.length, ortCevap: avg(c.sss.liste.map((x) => x.cevap.length)) };
   if (c.cagri) s.cagri = { metinUzunluk: c.cagri.metin.length, dugme: [c.cagri.birincil, c.cagri.ikincil].filter(Boolean).length, gorsel: Boolean(c.cagri.gorsel), not: Boolean(c.cagri.not) };
   s.alt = { baglanti: c.alt.baglantilar.length, iletisim: Boolean(c.alt.adres || c.alt.saatler || c.alt.eposta) };

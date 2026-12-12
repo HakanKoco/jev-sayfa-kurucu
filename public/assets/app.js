@@ -1,9 +1,10 @@
 // Jev Sayfa Kurucu istemcisi.
-// Akış: form → içerik → /api/compose (Jev her bölüm için uygun adaylardan birini seçer) →
-// seçilen bileşenler içerikle doldurulur → önizleme, elle değiştirme ve HTML indirme.
+// Akış: form → içerik → /api/compose (Jev tasarım yönünü ve bölüm bileşenlerini seçer, üç aday sayfadan birini
+// eleştirmen olarak önerir) → bileşenler içerikle doldurulur, yön uygulanır → önizleme, elle değiştirme, HTML indirme.
 import { PRESETS } from "/shared/presets.js";
 import { validateContent, SECTION_LABEL, ContentError } from "/shared/content.js";
-import { byId } from "/shared/catalog.js";
+import { byId, tarif, kisaListe, sayfaKur, hazirla, MIN_GUVEN } from "/shared/secim.js";
+import { YONLER, YON_ADLARI } from "/shared/yonler.js";
 import { buildPage } from "/shared/render.js";
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +34,8 @@ const LINKS = (k, label, item, max) => ({ k, label, type: "list", item, max, fie
 const FORM = [
   { key: "marka", title: "Marka ve menü", fixed: true, root: true, fields: [
     T("marka", "Site adı", { req: true, ph: "Örn. Köşe Kahve" }),
-    { k: "renk", label: "Ana renk", type: "color", hint: "Düğmeler, vurgular ve grafikler bu renkte olur." },
+    { k: "renkOzel", label: "Kendi marka rengimi kullan", type: "check" },
+    { k: "renk", label: "Marka rengi", type: "color", hint: "Kutu işaretli değilse rengi, seçilen tasarım yönü belirler." },
     LINKS("menu", "Menü bağlantıları", "Bağlantı", 7),
     L("dugme", "Menüdeki düğme", { opt: true }),
   ] },
@@ -63,6 +65,18 @@ const FORM = [
     T("birim", "Birim", { opt: true, ph: "Örn. adet, TL, bin" }),
     { k: "veriler", label: "Veriler", type: "list", item: "Değer", max: 12, compact: true, fields: [T("etiket", "Etiket", { ph: "Ocak" }), T("deger", "Değer", { ph: "120", inputmode: "decimal" })],
       hint: "Etiketler ay ya da yılsa Jev genelde alan grafiğini, uzun adlarda yatay çubukları seçer." },
+  ] },
+  { key: "galeri", title: "Galeri", fields: [
+    T("baslik", "Bölüm başlığı", { opt: true }), A("metin", "Giriş metni", { opt: true, rows: 2 }),
+    { k: "liste", label: "Fotoğraflar", type: "list", item: "Fotoğraf", max: 12, compact: true, fields: [T("gorsel", "Görsel adresi", { ph: "https://…" }), T("aciklama", "Açıklama", { ph: "Ne görünüyor?" })] },
+  ] },
+  { key: "yorumlar", title: "Yorumlar", fields: [
+    T("baslik", "Bölüm başlığı", { opt: true }), A("metin", "Giriş metni", { opt: true, rows: 2 }),
+    { k: "liste", label: "Yorumlar", type: "list", item: "Yorum", max: 6, hint: "Yalnızca gerçek müşteri yorumlarını, izinleriyle ekle.", fields: [A("alinti", "Yorum", { rows: 2 }), T("ad", "Ad"), T("unvan", "Unvan ya da şehir", { opt: true }), T("gorsel", "Fotoğraf adresi", { opt: true, ph: "https://…" })] },
+  ] },
+  { key: "ekip", title: "Ekip", fields: [
+    T("baslik", "Bölüm başlığı", { opt: true }), A("metin", "Giriş metni", { opt: true, rows: 2 }),
+    { k: "liste", label: "Kişiler", type: "list", item: "Kişi", max: 8, fields: [T("ad", "Ad"), T("unvan", "Görev", { opt: true }), A("metin", "Kısa tanıtım", { opt: true, rows: 2 }), T("gorsel", "Fotoğraf adresi", { opt: true, ph: "https://…" })] },
   ] },
   { key: "fiyatlar", title: "Fiyatlar", fields: [
     T("baslik", "Bölüm başlığı", { opt: true }), A("metin", "Giriş metni", { opt: true, rows: 2 }),
@@ -99,14 +113,17 @@ const BLANK = {
   fiyatlar: () => ({ baslik: "Fiyatlar", metin: "", liste: [{ ad: "", fiyat: "", donem: "", aciklama: "", ozellikler: [], one_cikan: false, dugme: null }, { ad: "", fiyat: "", donem: "", aciklama: "", ozellikler: [], one_cikan: true, dugme: null }] }),
   sss: () => ({ baslik: "Sık sorulanlar", liste: [{ soru: "", cevap: "" }, { soru: "", cevap: "" }, { soru: "", cevap: "" }] }),
   cagri: () => ({ baslik: "", metin: "", birincil: null, ikincil: null, not: "", gorsel: "", gorsel_aciklama: "" }),
+  galeri: () => ({ baslik: "", metin: "", liste: [{ gorsel: "", aciklama: "" }, { gorsel: "", aciklama: "" }, { gorsel: "", aciklama: "" }] }),
+  yorumlar: () => ({ baslik: "", metin: "", liste: [{ alinti: "", ad: "", unvan: "", gorsel: "" }, { alinti: "", ad: "", unvan: "", gorsel: "" }] }),
+  ekip: () => ({ baslik: "Ekip", metin: "", liste: [{ ad: "", unvan: "", metin: "", gorsel: "" }, { ad: "", unvan: "", metin: "", gorsel: "" }, { ad: "", unvan: "", metin: "", gorsel: "" }] }),
 };
 const blankItem = (fields) => Object.fromEntries(fields.map((f) => [f.k, f.type === "lines" ? [] : f.type === "check" ? false : f.type === "link" ? null : ""]));
-const EMPTY = () => ({ marka: "", renk: "#2b44b8", menu: [], dugme: null, giris: { baslik: "", vurgu: "", metin: "", birincil: null, ikincil: null, gorsel: "", gorsel_aciklama: "" }, alt: { metin: "", baglantilar: [], adres: "", saatler: "", eposta: "" } });
+const EMPTY = () => ({ marka: "", renkOzel: false, renk: "#2b44b8", menu: [], dugme: null, giris: { baslik: "", vurgu: "", metin: "", birincil: null, ikincil: null, gorsel: "", gorsel_aciklama: "" }, alt: { metin: "", baglantilar: [], adres: "", saatler: "", eposta: "" } });
 
 // ---------------------------------------------------------------- durum
 const state = {
   draft: null, preset: "kafe", stash: {}, custom: null, builtJson: "",
-  content: null, picks: null, provider: null, model: null, uyari: null,
+  content: null, sayfalar: null, aktif: 0, elestirmen: null, yon: null, eksik: [], provider: null, model: null, uyari: null,
   html: "", css: null, busy: false, device: "masaustu",
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -318,17 +335,39 @@ async function loadCss() {
   return state.css;
 }
 
-// ---------------------------------------------------------------- seçimler (katalog)
+// ---------------------------------------------------------------- seçimler: üç aday sayfa ve bölümler
 const pct = (v) => `%${Math.round(v * 100)}`;
+const harf = (i) => String.fromCharCode(65 + i);
+const aktif = () => state.sayfalar[state.aktif];
+function who() {
+  return state.provider === "gemini" ? "Yedek model (Gemini)" : "Jev";
+}
 function howText(p) {
-  const who = state.provider === "gemini" ? "Yedek model (Gemini)" : "Jev";
-  // Olasılıklar satırlarda gösteriliyorsa başlıkta ayrıca güven yazılmaz (ikisi farklı sayılar olabiliyor)
   const probs = p.olasiliklar && Object.keys(p.olasiliklar).length > 1;
-  if (p.kaynak === "jev") return `${who} seçti${!probs && p.guven != null ? `, güven ${pct(p.guven)}` : ""}`;
+  if (p.kaynak === "jev") return `${who()} seçti${!probs && p.guven != null ? `, güven ${pct(p.guven)}` : ""}`;
   if (p.kaynak === "elle") return "Sen seçtin";
   if (p.kaynak === "tek") return "Tek uygun aday";
-  return p.guven != null ? `Kurala göre (Jev'in güveni ${pct(p.guven)}, eşik %40)` : "Kurala göre";
+  if (p.kaynak === "ritim") return "Ritim kuralı değiştirdi";
+  if (p.kaynak === "kural-yon") return "Yön değişince kurala göre";
+  // eşiğin hemen altındaki güven yuvarlanınca eşikle aynı görünmesin (0,398 → %39)
+  return p.guven != null ? `Kurala göre (Jev'in güveni %${Math.floor(p.guven * 100)}, eşik %${Math.round(MIN_GUVEN * 100)})` : "Kurala göre";
 }
+
+function sayfaKarti(sf, i) {
+  const y = YONLER[sf.yon];
+  const el = state.elestirmen;
+  const onerilen = el && el.secim === i;
+  const p = el?.olasiliklar?.[String.fromCharCode(97 + i)];
+  return h("button", { type: "button", class: "aday", role: "radio", "aria-checked": String(i === state.aktif), onclick: () => sayfaSec(i) },
+    h("span", { class: "aday-harf", "aria-hidden": "true" }, harf(i)),
+    h("span", { class: "aday-govde" },
+      h("b", {}, y.ad, onerilen ? h("span", { class: "rozet" }, el.kaynak === "jev" ? `${who()} önerisi` : "Önerilen") : null),
+      h("small", {}, `${y.font.baslik} ve ${y.font.govde}`),
+      h("small", {}, `Özgünlük ${sf.ozgunluk.puan}/100${p != null ? `, eleştirmen ${pct(p)}` : ""}`)),
+  );
+}
+
+const kisaKaynak = (k) => k.replace(/^src\/(components\/oxbow\/marketing\/|app\/components\/|blocks\/)?/, "").replace(/^(public\/tailwindBrightSections\/|components\/|marketing\/|to-review\/)/, "").replace(/\.(astro|html|js)(#\d+)?$/, "");
 
 function pickItem(sec, p) {
   const probs = p.olasiliklar || {};
@@ -346,51 +385,94 @@ function pickItem(sec, p) {
         const on = id === p.id;
         return h("button", { type: "button", class: `cand${single ? " single" : ""}`, role: "radio", "aria-checked": String(on), tabindex: on ? "0" : "-1",
           onclick: single || on ? null : () => choose(sec, id), onkeydown: (e) => radioKeys(e, sec, order) },
-          h("span", { class: "nm" }, c.ad, h("small", {}, `${c.kutuphane}, ${c.kaynak}`)),
+          h("span", { class: "nm" }, tarif(c), h("small", {}, `${c.kutuphane}, ${kisaKaynak(c.kaynak)}`)),
           hasProbs ? h("span", { class: "pb", "aria-hidden": "true" }, h("i", { style: `width:${Math.round((v ?? 0) * 100)}%` })) : h("span"),
           h("span", { class: "pv" }, hasProbs && v != null ? pct(v) : ""));
       })),
-    p.elenen?.length
-      ? h("details", { class: "out" }, h("summary", {}, `${p.elenen.length} aday elendi`),
-        h("ul", {}, p.elenen.map((x) => h("li", {}, `${byId[x.id].ad}: ${x.neden}`))))
+    p.uygun != null
+      ? h("details", { class: "out" },
+        h("summary", {}, `Havuzdaki ${p.toplam} bileşenden ${p.uygun} tanesi uygun; en iyi ${p.adaylar.length} tanesi soruldu`),
+        p.elenen?.length
+          ? h("ul", {}, p.elenen.slice(0, 8).map((x) => h("li", {}, `${byId[x.id] ? tarif(byId[x.id]) : x.id}: ${x.neden}`)), p.elenen.length > 8 ? h("li", {}, `ve ${p.elenen.length - 8} bileşen daha`) : null)
+          : null)
       : null,
   );
 }
 function radioKeys(e, sec, order) {
   if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
   e.preventDefault();
-  const i = order.indexOf(state.picks[sec].id);
+  const i = order.indexOf(aktif().picks[sec].id);
   const next = order[(i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length];
   if (order.length > 1) choose(sec, next, true);
 }
 async function choose(sec, id, keepFocus = false) {
-  state.picks[sec] = { ...state.picks[sec], id, kaynak: "elle" };
+  const sf = aktif();
+  sf.picks[sec] = { ...sf.picks[sec], id, kaynak: "elle" };
   renderPicks();
   if (keepFocus) document.querySelector(`#picks li[data-sec="${sec}"] .cand[aria-checked="true"]`)?.focus();
   await preview();
   scrollPreview(sec);
 }
+async function sayfaSec(i) {
+  state.aktif = i;
+  renderPicks();
+  document.querySelector(`#picks .aday[aria-checked="true"]`)?.focus();
+  await preview();
+}
+/** Etkin sayfanın tasarım yönünü elle değiştirir: bileşenler o yöne göre kuralla yeniden seçilir */
+async function yonDegistir(yon) {
+  const { s, secs } = hazirla(state.content);
+  const L = Object.fromEntries(secs.map((sec) => [sec, kisaListe(sec, yon, state.content, s)]).filter(([, l]) => l.adaylar.length));
+  const sf = sayfaKur(0, yon, state.content, s, [L], {});
+  Object.values(sf.picks).forEach((p) => { if (p.kaynak === "kural") p.kaynak = "kural-yon"; });
+  state.sayfalar[state.aktif] = sf;
+  renderPicks();
+  await preview();
+}
 
 function renderPicks() {
-  if (!state.picks) return;
+  if (!state.sayfalar) return;
+  const sf = aktif();
+  const y = YONLER[sf.yon];
   const prov = state.provider === "jev" ? `Jev (${state.model || "System One"})` : state.provider === "gemini" ? `yedek model Gemini (${state.model})` : null;
-  const entries = Object.entries(state.picks);
-  const asked = entries.filter(([, p]) => p.adaylar.length > 1).length;
-  $("pickCount").textContent = String(entries.length);
+  $("pickCount").textContent = String(state.sayfalar.length);
+  const yonSec = h("select", { id: "yonSec", onchange: (e) => yonDegistir(e.target.value) },
+    YON_ADLARI.map((k) => h("option", { value: k, selected: k === sf.yon || null }, YONLER[k].ad)));
   $("picks").replaceChildren(...[
     state.uyari && h("div", { class: "notice warn" }, state.uyari),
+    state.eksik?.length ? h("div", { class: "notice warn" }, `Uygun bileşen bulunamadığı için sayfaya girmeyen bölüm: ${state.eksik.join(", ")}.`) : null,
     h("p", { class: "summary" }, prov
-      ? [`${entries.length} bölümün ${asked} tanesinde birden çok uygun bileşen vardı; seçimi `, h("b", {}, prov), " yaptı. Model yalnızca adaylar arasından seçer, metin yazmaz. Başka bir adaya tıklarsan önizleme değişir."]
-      : `${entries.length} bölüm için bileşenler kurallara göre seçildi. Başka bir adaya tıklarsan önizleme değişir.`),
-    h("ol", { class: "cat" }, entries.map(([sec, p]) => pickItem(sec, p))),
+      ? [h("b", {}, prov), " önce içeriğe göre bir tasarım yönü, sonra her yön için bölüm bileşenlerini seçti ve eleştirmen olarak üç aday sayfadan birini önerdi. Model metin yazmaz; yalnızca kodun hazırladığı adaylar arasından seçer."]
+      : "Model şu an cevap vermediği için yön ve bileşenler kurallara göre seçildi."),
+    h("div", { class: "adaylar", role: "radiogroup", "aria-label": "Aday sayfalar" }, state.sayfalar.map(sayfaKarti)),
+    h("div", { class: "yon" },
+      h("p", { class: "yon-ozet" }, h("b", {}, `${harf(state.aktif)} sayfası: ${y.ad}. `), y.kisa),
+      h("label", { class: "yon-degis", for: "yonSec" }, "Tasarım yönünü değiştir"),
+      yonSec,
+      sf.ozgunluk.nedenler.length ? h("p", { class: "hint" }, `Özgünlük notları: ${sf.ozgunluk.nedenler.join("; ")}.`) : null,
+      sf.notlar?.length ? h("p", { class: "hint" }, `${sf.notlar.join(". ")}.`) : null),
+    h("ol", { class: "cat" }, Object.entries(sf.picks).map(([sec, p]) => pickItem(sec, p))),
   ].filter(Boolean));
-  $("who").textContent = prov ? `Seçimleri ${prov} yaptı.` : "Seçimler kurallara göre yapıldı.";
+  const el = state.elestirmen;
+  $("who").textContent = `${harf(state.aktif)} sayfası, ${y.ad}${el?.secim === state.aktif ? ` (${el.kaynak === "jev" ? who() : "kural"} önerisi)` : ""}`;
 }
 
 // ---------------------------------------------------------------- önizleme
 async function preview() {
-  state.html = await buildPage("", state.content, state.picks, await loadCss());
-  // Her önizleme yüklendiğinde sayaç artar (testler ve erişilebilirlik duyurusu için)
+  const sf = aktif();
+  let r = await buildPage("", state.content, sf, await loadCss());
+  // Bir bölüm bu içerikle doldurulamadıysa sıradaki adaya geç (en fazla iki deneme)
+  for (let deneme = 0; deneme < 2 && Object.keys(r.sorunlar).length; deneme++) {
+    for (const sec of Object.keys(r.sorunlar)) {
+      const p = sf.picks[sec];
+      const denenen = [...(p.denenen || []), p.id];
+      const yeni = p.adaylar.find((id) => !denenen.includes(id));
+      if (yeni) sf.picks[sec] = { ...p, id: yeni, kaynak: "kural", denenen };
+    }
+    r = await buildPage("", state.content, sf, await loadCss());
+    renderPicks();
+  }
+  state.html = r.html;
   $("frame").addEventListener("load", () => { document.body.dataset.onizleme = String(Number(document.body.dataset.onizleme || 0) + 1); }, { once: true });
   $("frame").srcdoc = state.html;
   $("frameBox").hidden = false;
@@ -421,6 +503,37 @@ function layoutFrame() {
 }
 new ResizeObserver(layoutFrame).observe($("viewport"));
 
+/**
+ * Kullanılmayan CSS'i atar: önizleme belgesindeki ilk <style> (Tailwind) kurallarından yalnızca sayfadaki bir öğeyle
+ * eşleşenleri tutar. @layer/@media gibi grup kuralları içleri süzülerek korunur. Hata olursa CSS'e dokunmaz.
+ */
+function kucult(html) {
+  try {
+    const doc = $("frame").contentDocument;
+    const style = doc && doc.querySelector("style");
+    if (!style || !style.sheet) return html;
+    const eslesir = (sel) => sel.split(",").some((x) => {
+      const t = x.replace(/::?[a-z-]+(\([^)]*\))?/gi, "").trim();
+      if (!t || t === "*" || /^(html|body|:root)$/.test(t)) return true;
+      try { return Boolean(doc.querySelector(t)); } catch { return true; }
+    });
+    const yaz = (rule) => {
+      if (rule.selectorText != null) return eslesir(rule.selectorText) ? rule.cssText : "";
+      if (rule.cssRules && !/^@(-webkit-)?keyframes/.test(rule.cssText)) {
+        const ic = [...rule.cssRules].map(yaz).join("");
+        if (!ic) return /^@layer [^{]+;/.test(rule.cssText) ? rule.cssText : "";
+        return `${rule.cssText.slice(0, rule.cssText.indexOf("{"))}{${ic}}`;
+      }
+      return rule.cssText;
+    };
+    const css = [...style.sheet.cssRules].map(yaz).join("\n");
+    const i = html.indexOf("<style>");
+    const j = html.indexOf("</style>", i);
+    return i < 0 || j < 0 ? html : `${html.slice(0, i)}<style>${css}${html.slice(j)}`;
+  } catch {
+    return html;
+  }
+}
 function absolutized(html) {
   // İndirilen dosyada site içi görseller çalışsın diye mutlak adrese çevir
   return html.replace(/(src|href)="\/(?!\/)/g, `$1="${location.origin}/`).replace(/url\(&quot;\/(?!\/)/g, `url(&quot;${location.origin}/`);
@@ -428,13 +541,13 @@ function absolutized(html) {
 const TR = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
 const fileName = () => `${(state.content.marka || "sayfa").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, (c) => TR[c]).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sayfa"}-ana-sayfa.html`;
 function download() {
-  const a = h("a", { href: URL.createObjectURL(new Blob([absolutized(state.html)], { type: "text/html;charset=utf-8" })), download: fileName() });
+  const a = h("a", { href: URL.createObjectURL(new Blob([absolutized(kucult(state.html))], { type: "text/html;charset=utf-8" })), download: fileName() });
   document.body.append(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function openTab() {
-  window.open(URL.createObjectURL(new Blob([absolutized(state.html)], { type: "text/html;charset=utf-8" })), "_blank", "noopener");
+  window.open(URL.createObjectURL(new Blob([absolutized(kucult(state.html))], { type: "text/html;charset=utf-8" })), "_blank", "noopener");
 }
 
 // ---------------------------------------------------------------- sekmeler
@@ -459,7 +572,8 @@ async function build({ show = true } = {}) {
   if (show) setTab("secim");
   try {
     const r = await compose(content);
-    Object.assign(state, { content: r.content, picks: r.picks, provider: r.provider, model: r.model, uyari: r.uyari });
+    Object.assign(state, { content: r.content, sayfalar: r.sayfalar, elestirmen: r.elestirmen, yon: r.yon, eksik: r.eksik || [], provider: r.provider, model: r.model, uyari: r.uyari });
+    state.aktif = r.elestirmen?.secim ?? 0;
     state.builtJson = JSON.stringify(state.draft);
     markDirty();
     renderPicks();

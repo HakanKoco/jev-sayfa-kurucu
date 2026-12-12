@@ -1,56 +1,83 @@
 # Jev Sayfa Kurucu
 
-Sitenin içeriğini formda yazarsın; Jev, açık kaynak bileşen kütüphanelerinden elle seçilmiş adaylar arasından her bölüm için içeriğe en uygun hazır bileşeni seçer. Seçilen bileşenler senin metinlerinle doldurulur ve ana sayfa tek bir HTML dosyası olarak indirilir. Şimdilik yalnızca ana sayfa kuruluyor.
+Sitenin içeriğini formda yazarsın. Jev önce işin karakterine uyan bir **tasarım yönü** seçer, sonra altı açık kaynak kütüphaneden gelen **220 hazır bileşen** arasından her bölüme uyanı seçer. Üç farklı yönde üç aday sayfa kurulur; Jev bir tasarım yönetmeni gibi bunlardan birini önerir. Ana sayfa tek bir HTML dosyası olarak indirilir.
+
+Amaç, yapay zekâ ile üretilmiş sitelerin hepsinin birbirine benzemesine (aynı yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası) karşı, tutarlı bir sanat yönüyle tek elden çıkmış gibi duran sayfalar kurmak.
 
 **Canlı sürüm:** https://jev-sayfa-kurucu.vercel.app
-**Nasıl çalıştığı ve bileşen havuzu:** https://jev-sayfa-kurucu.vercel.app/nasil-calisir
+**Nasıl çalıştığı, tasarım yönleri ve bileşen havuzu:** https://jev-sayfa-kurucu.vercel.app/nasil-calisir
 
-![Jev'in seçimleri ve önizleme](docs/ekran/kurucu-secimler.png)
+![Üç aday sayfa ve Jev'in seçimleri](docs/ekran/kurucu-secimler.png)
 
 *Ekran görüntüsü otomatik testte, sahte bir Jev sunucusuyla alındı; canlı sürümde seçimleri gerçek Jev yapar.*
 
 ## Ne yapar?
 
-| Bölüm | Aday sayısı | Kütüphaneler |
-|---|---|---|
-| Üst menü | 3 | HyperUI |
-| Giriş | 5 | HyperUI, Meraki UI |
-| Özellikler | 6 | HyperUI, Meraki UI |
-| Adımlar, Rakamlar | 1 + 1 | HyperUI |
-| Grafik | 3 (sütun, yatay çubuk, alan) | Charts.css |
-| Fiyatlar | 3 | HyperUI, Meraki UI |
-| Sık sorulanlar | 4 | HyperUI, Meraki UI |
-| Çağrı | 5 | HyperUI, Meraki UI |
-| Alt bilgi | 4 | HyperUI |
+### Bileşen havuzu
 
-Toplam 35 aday. Dört örnek içerik var (kahveci, fatura uygulaması, kamp kiralama, Güven Katmanı); aynı araç her birinde farklı bileşenler seçer.
+| Bölüm | Bileşen | Bölüm | Bileşen |
+|---|---|---|---|
+| Üst menü | 15 | Fiyatlar | 8 |
+| Giriş | 34 | Sık sorulanlar | 13 |
+| Özellikler | 45 | Çağrı | 22 |
+| Adımlar | 11 | Yorumlar | 13 |
+| Rakamlar | 10 | Ekip | 17 |
+| Galeri | 6 | Alt bilgi | 26 |
+| Grafik | 3 tür (Charts.css) | | |
+
+Kütüphaneler: HyperUI, Meraki UI, Oxbow UI, Tailblocks, Wicked Blocks, Mamba UI; hepsi MIT lisanslı. 436 ham bölümden 220'si kalite kapısını ve elle incelemeyi geçti.
+
+### Tasarım yönleri
+
+| Yön | Yazı tipleri | Kısaca |
+|---|---|---|
+| Editoryal | Newsreader + Instrument Sans | Dergi sayfası gibi: büyük serif başlıklar, çizgilerle ayrılan bölümler, bol beyaz alan; yayın, stüdyo, kültür-sanat |
+| Zanaat | Young Serif + Onest | Elden çıkmış hissi: sıcak kâğıt zemin, yumuşak serif, fotoğrafa yer açan düzen; kahveci, fırın, atölye |
+| Teknik | Schibsted Grotesk + IBM Plex Sans | Mühendislik çizimi gibi: ince çizgiler, küçük köşeler, sıkı ızgara, gölge yok; yazılım, fintech |
+| Oyunbaz | Bricolage Grotesque + Figtree | Kalın çerçeveli, sert gölgeli kartlar, çok yuvarlak köşeler; çocuk, etkinlik, topluluk |
+| Sakin | Cormorant Garamond + Jost | Butik otel kataloğu gibi: ince büyük serif, çok boşluk, alçak sesli; otel, spa, moda |
+| Afiş | Anton + Archivo | Sokak afişi gibi: dar ve kalın dev başlıklar, renk blokları; festival, konser, spor |
+| Doğal | Fraunces + Outfit | Ferah, yuvarlak kartlar, toprak tonlu nötrler; iyi yaşam, organik ürün, bahçe, kamp |
+| Kurumsal | Source Serif 4 + Hanken Grotesk | Ölçülü ve net: klasik serif, düzenli hizalar, belirgin iletişim; klinik, hukuk, muhasebe, okul |
+
+Her yön yazı tipi çiftini, renk tonunu, köşe yarıçapını, gölge türünü, boşluk ölçeğini, düğme biçimlerini, bölüm zemin ritmini ve hangi yerleşimleri sevdiğini taşır (`public/shared/yonler.js`). Farklı kütüphanelerden gelen bileşenlerin başlıkları, düğmeleri, fiyatları ve zeminleri aynı yönle biçimlenir.
+
+Dört örnek içerik var (kahveci, fatura uygulaması, kamp kiralama, Güven Katmanı).
 
 ## Nasıl çalışır?
 
-1. **İçerik:** Form; marka, giriş, özellikler, adımlar, rakamlar, grafik, fiyatlar, sık sorulanlar, çağrı ve alt bilgi bölümlerinden oluşur. İsteğe bağlı bölümler kapatılabilir.
-2. **Ölçüm** (`public/shared/content.js`): Kod içerikten sayılabilen özellikleri çıkarır: öğe sayısı, metin uzunlukları, görsel var mı, grafik etiketleri zaman serisi mi.
-3. **Eleme** (`public/shared/catalog.js`): Kesin kurallar sayfayı bozacak adayları soruya hiç koymaz. Örnekler: 4 sütunlu ızgaraya 6 özellik konmaz, görsel verildiyse görsel gösteremeyen giriş bileşenleri elenir, 4 paket varsa 2 paketlik fiyat bileşeni elenir.
-4. **Seçim** (`api/compose.js`): Birden çok aday kalan her bölüm için Jev'e (TypeSafe System One) bir `choice` sorusu gider. Seçenekler aday kimlikleridir, ölçütler her adayın ne zaman uygun olduğunu anlatır. Jev seçimini ve her aday için olasılığı döner.
-5. **Yedek:** Jev'in güveni %40'ın altındaysa o bölümde kural puanı en yüksek aday kullanılır ve arayüzde "Kurala göre" yazar. Jev'e hiç ulaşılamazsa aynı sorular aynı aday listesiyle Gemini'ye sorulur.
-6. **Doldurma** (`public/shared/render.js`): Bileşenin HTML'i tarayıcıda açılır; başlık, liste, düğme ve görseller içerikle değiştirilir. Marka rengi Tailwind renk ölçeklerine bağlanır. Grafikler gerçek bir `<table>` olarak yazılır, ekran okuyucular okuyabilir.
-7. **Sonuç:** Arayüz her bölüm için adayları olasılıklarıyla gösterir; Jev'in seçtiği satır işaretlidir. Başka bir adaya tıklayınca önizleme değişir. "HTML indir", CSS'i gömülü tek dosya verir.
+1. **İçerik** (`public/shared/content.js`): Form; marka, giriş, özellikler, adımlar, rakamlar, grafik, galeri, yorumlar, ekip, fiyatlar, sık sorulanlar, çağrı ve alt bilgi. Doldurulmayan isteğe bağlı bölümler sayfaya girmez. Marka rengi isteğe bağlıdır; verilmezse yönün kendi rengi kullanılır.
+2. **Yön** (`api/compose.js`, 1. istek): Jev'e 8 seçenekli bir `choice` sorusu gider. Olasılığı en yüksek üç yön, üç aday sayfanın yönü olur.
+3. **Eleme ve kısa liste** (`public/shared/secim.js`): Kod her bölüm için havuzu eler (fotoğraf verdiysen fotoğraf gösteremeyenler, öğe sayın için sınanmamış olanlar, başlığına yer olmayanlar, 4'ten fazla adımı tek sırada gösteremeyen zaman çizelgeleri) ve kalanları yönün tercihlerine göre puanlar. Farklı yerleşimler öne alınarak en fazla 5 aday kalır.
+4. **Bölüm seçimi** (2. istek): Üç yönün bütün bölümleri tek istekte Jev'e sorulur. Jev'in güveni %40'ın altındaysa kural puanı en yüksek aday kullanılır ve arayüzde "Kurala göre" yazar.
+5. **Ritim:** Kod aynı düzenin arka arkaya gelmesini ve birden fazla "ortalanmış kart ızgarası"nı engeller, bölüm zeminlerini yönün ritmine göre dağıtır, her sayfa için bir özgünlük puanı hesaplar.
+6. **Eleştirmen** (3. istek): Üç sayfa yönleri, bölüm düzenleri ve özgünlük notlarıyla Jev'e anlatılır; Jev en uygununu seçer.
+7. **Doldurma** (`public/shared/doldur.js`, `render.js`): Bileşenin iskeleti tarayıcıda açılır, işaretli yuvalara kullanıcının metinleri yazılır, kullanılmayan her şey budanır. Grafikler gerçek bir `<table>` olarak yazılır. İndirilen dosyaya yalnızca sayfada kullanılan CSS kuralları girer.
+8. **Sonuç:** Arayüz üç aday sayfayı, Jev'in önerisini ve her bölümün adaylarını olasılıklarıyla gösterir. Aday sayfalar arasında geçilebilir, yön elle değiştirilebilir, bir bölümün bileşeni elle seçilebilir.
 
-**Model metin yazmaz, HTML üretmez.** Sayfadaki her kelime kullanıcınındır, her bileşen kütüphanenin kendi kodudur. Bu yüzden çıktı her zaman geçerli HTML'dir.
+Jev'e ulaşılamazsa aynı sorular Gemini'ye sorulur; o da yoksa her adım kurallarla yapılır ve arayüz bunu söyler.
+
+**Model metin yazmaz, HTML üretmez.** Sayfadaki her kelime kullanıcınındır, her bileşen kütüphanenin kendi iskeletidir. Bileşenlerin özgün örnek metinleri havuza alınırken silindi.
+
+### Havuz nasıl hazırlandı?
+
+`scripts/havuz.mjs` altı kütüphaneyi toplar (`scripts/havuz/topla.mjs`; Tailblocks React'ten, Mamba UI Angular'dan, Oxbow UI derlenmiş Astro çıktısından düz HTML'e çevrilir), temizler (`temizle.mjs`: koyu tema, betikler, formlar, gradyan ve bulanık süsler, Tailwind v2/v3 → v4 sınıfları), içeriğin gireceği yuvaları işaretler (`yuva.mjs`), özgün metinleri siler ve her bileşeni farklı öğe sayılarında, fotoğraflı ve fotoğrafsız sınama içerikleriyle doldurur. Doldurulamayan ya da metni gizli kalan bileşen havuza girmez. Kalanlar kontak sayfalarında (`test/kontak.mjs`) tek tek incelendi; doldurulunca kötü görünenler gerekçesiyle `scripts/havuz/kurasyon.mjs` listesinde.
 
 ## İş modeli
 
 - **Kimin için:** Web sitesi olmayan küçük işletmeler (kafe, atölye, kurs), tek sayfalık tanıtım isteyen yazılım ve etkinlik ekipleri, müşterisine hızlı taslak göstermek isteyen ajans ve serbest çalışanlar.
 - **Ücretsiz:** Sayfa kurma, elle değiştirme ve HTML indirme. Bileşenler MIT lisanslı olduğu için indirilen dosya kullanıcınındır.
 - **Ücretli (plan):** Kurulan sayfayı kendi alan adında yayınlama ve düzenlemeye devam etme (aylık abonelik); ajanslar için kendi bileşen kütüphanesini havuza ekleme ve marka renk/yazı tipi şablonları (ekip aboneliği).
-- **Maliyet:** Sayfa başına tek bir Jev isteği (bölüm başına bir seçim sorusu); model metin üretmediği için istek kısa kalır.
+- **Maliyet:** Sayfa başına üç kısa Jev isteği (yön, bölümler, eleştirmen); model metin üretmediği için istekler kısa kalır.
 
 ## Yapay zekâ ve kaynak beyanı
 
 - **Claude (Anthropic):** Kodun, testlerin, arayüzün, "Nasıl çalışır?" sayfasının ve bu README'nin taslağı Claude ile sohbet içinde yazıldı.
 - **Jev (TypeSafe AI):** Çalışma anında bileşen seçimini yapan model.
 - **Gemini (Google):** Jev'e ulaşılamadığında aynı soruları yanıtlayan yedek model.
-- **Bileşenler:** HyperUI (Mark Mead), Meraki UI (Khatab Wedaa), Charts.css (Rami Yushuvaev), hepsi MIT. Kopyalanan sürümler ve lisans metinleri `public/bilesen/` altında, ayrıntı `public/bilesen/KAYNAKLAR.md` dosyasında.
-- **Benim kararlarım:** Hocanın isteği doğrultusunda aracı Güven Katmanı'ndan ayrı bir proje yapmak; içeriği form ile almak; HyperUI'nin yanına ikinci bir kütüphane eklemek; şimdilik yalnızca ana sayfayla sınırlamak.
+- **Bileşenler:** HyperUI (Mark Mead), Meraki UI (Khatab Wedaa), Oxbow UI (Unwrapped / Michael Andreuzza), Tailblocks (Mert Cukuren), Wicked Blocks (Michael Andreuzza), Mamba UI, Charts.css (Rami Yushuvaev); hepsi MIT. Lisans metinleri `public/bilesen/havuz/<kütüphane>/LICENSE.txt`, sürümler ve yapılan değişiklikler `public/bilesen/KAYNAKLAR.md` dosyasında. Kullanım koşulları "site kurucu" kullanımını kısıtlayan kütüphaneler (Preline, TailGrids, Tailwind Plus, FlyonUI) bilerek alınmadı.
+- **Yazı tipleri:** 16 yazı tipi, hepsi SIL Open Font License, Google Fonts üzerinden yüklenir.
+- **Benim kararlarım:** Hocanın isteği doğrultusunda aracı Güven Katmanı'ndan ayrı bir proje yapmak; içeriği form ile almak; şimdilik yalnızca ana sayfayla sınırlamak; ilk sürümün "çalışıyor ama göze hitap etmiyor" olduğunu görüp tasarım yönü + büyük havuz + üç aday sayfa + Jev eleştirmen yaklaşımını ve altı kütüphanenin tamamını seçmek.
 
 ## Kurulum
 
@@ -75,17 +102,20 @@ JEV_URL=http://127.0.0.1:8787/v1/systemone JEV_API_KEY=test-jev npm run dev   # 
 ## Geliştirme
 
 ```bash
-npm test             # birim + 90 bileşen/içerik doldurma + API testleri
+npm test             # birim + 32 örnek × yön sayfa kurma + API testleri
 npm run test:e2e     # tarayıcıda uçtan uca (Playwright gerekir; yolu PW_PATH ile verilebilir)
-npm run build:css    # render.js ya da bileşenler değişince Tailwind CSS'i yeniden derle
-npm run vendor -- ../vendor   # kütüphaneleri yeniden kopyala (hyperui/, merakiui/, charts.css/ klonları)
+npm run build:css    # havuz ya da doldurma kodu değişince Tailwind CSS'i yeniden derle
+npm run havuz -- ../vendor   # havuzu kütüphane klonlarından yeniden üret (--red: elenenleri gerekçesiyle yaz)
+node test/onizleme.mjs       # örnek içeriklerle üç aday sayfanın tam ekran görüntüsü (test/out/onizleme)
+node test/kontak.mjs giris   # bir bölümün bütün bileşenlerini aynı içerikle doldurup tek tek görüntüle
 ```
 
 | Klasör | İçerik |
 |---|---|
 | `public/index.html`, `public/assets/` | Kurucu arayüzü (form, seçimler, önizleme) |
-| `public/shared/` | Tarayıcı ve sunucunun ortak kullandığı içerik şeması, katalog, seçim ve doldurma kodu |
-| `public/bilesen/` | Kopyalanan bileşenler, derlenmiş CSS, lisanslar |
+| `public/shared/` | Tarayıcı ve sunucunun ortak kullandığı içerik şeması, tasarım yönleri, havuz listesi, seçim ve doldurma kodu |
+| `public/bilesen/` | Bileşen havuzu, derlenmiş CSS, Charts.css, lisanslar |
+| `scripts/` | Havuz üretimi ve CSS derleme |
 | `api/` | `compose` (bileşen seçimi) ve `health` |
 | `lib/` | Jev istemcisi, Gemini yedeği, hız sınırı |
 | `test/` | Birim, doldurma, API ve uçtan uca testler; sahte Jev ve Gemini |
@@ -94,5 +124,7 @@ npm run vendor -- ../vendor   # kütüphaneleri yeniden kopyala (hyperui/, merak
 
 - Yalnızca ana sayfa kuruluyor; çok sayfalı site yok.
 - Görseller verilen adresten yüklenir; araç görsel barındırmaz.
-- Bileşenlerin yazı tipi sistem yazı tipidir; marka yazı tipi seçimi yok.
+- Yazı tipleri Google Fonts'tan yüklenir; kullanıcı kendi yazı tipini seçemez, yönün yazı tipi çifti kullanılır.
+- Özellik simgeleri kaldırılıyor; Jev'in içeriğe göre anlamlı simge seçmesi henüz yok.
+- Özgünlük puanı kaba bir ölçü (düzen tekrarları, kart ızgarası, ortalama oranı); görsel bir değerlendirme değil.
 - Hız sınırı sunucu örneği başınadır (IP başına 10 dakikada 40 sayfa); Vercel'de soğuk başlatmada sıfırlanır.

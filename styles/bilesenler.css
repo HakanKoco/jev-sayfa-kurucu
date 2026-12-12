@@ -1,10 +1,21 @@
-/* Aday bileşenlerin (HyperUI + Meraki UI) ve sayfa kurucunun eklediği sınıfların tek Tailwind derlemesi. */
 @import "tailwindcss" source(none);
-@source "../public/bilesen/hyperui/*.html";
-@source "../public/bilesen/meraki/*.html";
+@source "../public/bilesen/havuz/**/*.html";
 @source "../public/shared/render.js";
+@source "../public/shared/doldur.js";
 
-/* Meraki UI Tailwind v3 ile yazıldı; v3'te kenarlık rengi varsayılan olarak gri-200 idi. */
+/* Oxbow UI'nin anlamsal renk adları; değerleri tasarım yönü (public/shared/yonler.js) verir */
+@theme inline {
+  --color-background: var(--y-zemin, #ffffff);
+  --color-foreground: var(--y-metin, #111111);
+  --color-muted: var(--y-yuzey, #f4f4f5);
+  --color-muted-foreground: var(--y-soluk, #52525b);
+  --color-brand: var(--y-marka, #2b44b8);
+  --color-accent-foreground: var(--y-marka-ustu, #ffffff);
+  --color-border: var(--y-cizgi, #e4e4e7);
+  --color-card: var(--y-zemin, #ffffff);
+  --font-display: var(--y-font-baslik, ui-sans-serif, system-ui, sans-serif);
+}
+
 @layer base {
   *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
