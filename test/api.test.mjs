@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { startJev, startGemini } from "./mocks.mjs";
 import { startDevServer } from "../dev-server.mjs";
 import { PRESETS } from "../public/shared/presets.js";
+import { sablonIcerik } from "../public/shared/sablonlar.js";
 
 const jev = await startJev(8795);
 const gem = await startGemini(8796);
@@ -51,6 +52,34 @@ try {
     }
     assert.ok(json.sayfalar.flatMap((s) => Object.values(s.picks)).filter((p) => p.kaynak === "jev").length >= 3, "seçimlerin bir kısmı Jev'den");
     assert.doesNotMatch(JSON.stringify(json), /test-jev|test-gemini/, "anahtar cevapta olmamalı");
+  });
+
+  await t("compose (garaj): Jev önce sekiz yönü, sonra seçilen yönde her bölümün parçalarını olasılığa göre sıralar", async () => {
+    env({ JEV_API_KEY: "test-jev", GEMINI_API_KEY: "test-gemini" });
+    jev.requests = [];
+    const { icerik } = sablonIcerik({ marka: "Mavi Çizgi", sektor: "spor", baslik: "Sahaya çıkmak için hiç geç değil" });
+    const { status, json } = await post({ garaj: true, sektor: "spor", content: icerik });
+    assert.equal(status, 200);
+    assert.equal(json.provider, "jev");
+    assert.equal(jev.requests.length, 2);
+    assert.equal(jev.requests[0].state.sektor, "Spor kulübü, salon ya da okul");
+    assert.equal(json.yon.siralama.length, 8);
+    assert.equal(json.secilen, json.yon.siralama[0].yon);
+    const ol = json.yon.siralama.map((x) => x.olasilik);
+    assert.deepEqual(ol, [...ol].sort((a, b) => b - a));
+    for (const [sec, b] of Object.entries(json.bolumler)) {
+      assert.ok(b.siralama.length >= 1, sec);
+      const sorulan = b.siralama.filter((x) => x.olasilik !== null).map((x) => x.olasilik);
+      assert.deepEqual(sorulan, [...sorulan].sort((a, c) => c - a), `${sec}: olasılığa göre sıralı`);
+    }
+    assert.ok(json.bolumler.fiyatlar && json.bolumler.rakamlar, "başta kapalı bölümler de sıralanır");
+    // yön verilince yalnızca bölümler sıralanır
+    jev.requests = [];
+    const r2 = await post({ garaj: true, content: icerik, yon: "sakin" });
+    assert.equal(r2.json.secilen, "sakin");
+    assert.equal(r2.json.yon, null);
+    assert.equal(jev.requests.length, 1);
+    assert.match(JSON.stringify(jev.requests[0].questions), /Sakin ve zarif/);
   });
 
   await t("compose: geçersiz içerik anlaşılır 400 döner", async () => {

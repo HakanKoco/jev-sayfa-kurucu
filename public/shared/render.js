@@ -83,7 +83,7 @@ const chartCss = (hex) =>
  * Tek bir bölümü doldurur; { html, ok, sorunlar } döner.
  * @param {object} secim  { id } — havuzdaki bileşen kimliği ya da grafik_* kimliği
  */
-export async function renderSection(base, section, secim, content, yon) {
+export async function renderSection(base, section, secim, content, yon, opts = {}) {
   const doc = new DOMParser().parseFromString("<!doctype html><html><body></body></html>", "text/html");
   if (section === "grafik") {
     doc.body.append(chartHtml(doc, content.grafik, secim.id));
@@ -93,7 +93,7 @@ export async function renderSection(base, section, secim, content, yon) {
   if (!comp) return { html: "", ok: false, sorunlar: [`bilinmeyen bileşen: ${secim.id}`] };
   doc.body.innerHTML = await loadTemplate(base, comp.file);
   const root = doc.body.firstElementChild;
-  const r = doldur(root, section, content, { ikon: YONLER[yon]?.ikon || "kaldir" });
+  const r = doldur(root, section, content, { ikon: YONLER[yon]?.ikon || "kaldir", duzenle: Boolean(opts.duzenle) });
   // Bileşenin kendi zemini marka rengindeyse (renkli bant) düğmeler ters renkle çizilir; yoksa kırmızı zeminde kırmızı düğme kalır
   const renkli = /(?:^|\s)bg-(?:amber|blue|emerald|indigo|teal|violet)-[4-9]00(?=\s|$)/;
   for (const e of [root, ...root.children]) if (renkli.test(e.getAttribute("class") || "")) { e.setAttribute("data-renkli", ""); break; }
@@ -106,20 +106,21 @@ export async function renderSection(base, section, secim, content, yon) {
  * @param {object} content    doğrulanmış içerik
  * @param {object} sayfa      { yon, picks: { bolum: { id } }, zeminler: { bolum: "a"|"b"|"koyu"|"marka" } }
  * @param {{tailwind:string, charts?:string}} css
+ * @param {{duzenle?:boolean, garaj?:boolean}} opts  duzenle: yazılara içerik yolu (data-alan) yazılır; garaj: kaynak notu
  */
-export async function buildPage(base, content, sayfa, css) {
+export async function buildPage(base, content, sayfa, css, opts = {}) {
   const order = ["ust", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "galeri", "yorumlar", "ekip", "fiyatlar", "sss", "cagri", "alt"];
   const parts = [];
   const sorunlar = {};
   for (const s of order) {
     if (!sayfa.picks[s]) continue;
-    const r = await renderSection(base, s, sayfa.picks[s], content, sayfa.yon);
+    const r = await renderSection(base, s, sayfa.picks[s], content, sayfa.yon, opts);
     if (!r.ok) sorunlar[s] = r.sorunlar;
     const zemin = sayfa.zeminler?.[s] || "a";
     parts.push(`<div id="${s}" data-zemin="${zemin}">\n${r.html}\n</div>`);
   }
   const y = YONLER[sayfa.yon];
-  const kutuphaneler = [...new Set(Object.values(sayfa.picks).map((p) => byId[p.id]?.kutuphane).filter(Boolean))];
+  const kutuphaneler = [...new Set(Object.values(sayfa.picks).map((p) => byId[p.id]?.kutuphane).filter((k) => k && k !== "Charts.css"))];
   const html = `<!doctype html>
 <html lang="tr">
 <head>
@@ -127,7 +128,7 @@ export async function buildPage(base, content, sayfa, css) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(content.marka)}</title>
 <meta name="description" content="${esc(content.giris.metin || content.giris.baslik)}">
-<!-- Bu sayfa Jev Sayfa Kurucu ile kuruldu. Tasarım yönü: ${esc(y.ad)}. Bileşen ve yön seçimi: Jev (System One).
+<!-- Bu sayfa Jev Sayfa Kurucu ile kuruldu. Tasarım yönü: ${esc(y.ad)}. ${opts.garaj ? "Seçenekleri Jev (System One) sıraladı, son seçimi kullanıcı yaptı." : "Bileşen ve yön seçimi: Jev (System One)."}
      Bileşen kütüphaneleri (hepsi MIT): ${kutuphaneler.join(", ")}${sayfa.picks.grafik ? ", Charts.css" : ""}. CSS: Tailwind CSS (MIT).
      Yazı tipleri: ${esc(y.font.baslik)} ve ${esc(y.font.govde)} (SIL Open Font License, Google Fonts). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">

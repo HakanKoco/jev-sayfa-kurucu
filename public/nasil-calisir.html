@@ -41,20 +41,30 @@
     <div><b>Jev Sayfa Kurucu</b><span>İçeriğini yaz, Jev hazır bileşenleri seçsin.</span></div>
   </a>
   <nav class="links" aria-label="Site">
-    <a href="/">Kurucuya dön</a>
+    <a href="/">Garaja dön</a>
     <a href="https://github.com/HakanKoco/jev-sayfa-kurucu">Kaynak kod</a>
   </nav>
 </header>
 <main class="doc">
   <h1>Nasıl çalışır?</h1>
-  <p class="lead">Sen sitenin içeriğini yazarsın. Jev önce işin karakterine uyan bir tasarım yönü seçer, sonra altı açık kaynak kütüphaneden gelen hazır bileşenler arasından her bölüme uyanı seçer. Üç aday sayfa kurulur; Jev bir tasarım yönetmeni gibi bunlardan birini önerir.</p>
+  <p class="lead">Üç soruya cevap verirsin. Jev sekiz tasarım yönünü ve altı açık kaynak kütüphaneden gelen hazır parçaları işine göre olasılık sırasına dizer. Sen garajdaki gibi parça parça dener, beğendiğini bırakırsın; sayfa her tıklamada canlı değişir.</p>
+
+  <h2>Garaj</h2>
+  <ol class="flow">
+    <li><b>Üç soru.</b> Sitenin adı, ne iş yaptığın ve ana başlığın. Diğer bölümler sektörüne göre hazırlanmış sabit örnek metinlerle gelir; bu metinleri model yazmaz.</li>
+    <li><b>Tasarım yönü.</b> Jev sekiz yönü olasılığa göre sıralar. Birine tıklayınca yazı tipi, renk, köşe ve boşluklar hemen değişir. Renk yönün kendisinden gelir; istersen markanın rengini seçersin.</li>
+    <li><b>Parçalar.</b> Her bölümde Jev'in sıraladığı ilk altı parça olasılıklarıyla görünür. Tıkladığın parça önizlemeye hemen takılır; "Bunu bırak, sıradaki" ile ilerlersin. Bölümleri çıkarabilir ya da ekleyebilirsin.</li>
+    <li><b>Yazılar.</b> Önizlemedeki her yazıya tıklayıp değiştirirsin. Hâlâ örnek metin olan yazılar sarı çizgiyle işaretlidir; son adımda listelenir.</li>
+    <li><b>Bitir.</b> Sayfayı tek bir HTML dosyası olarak indirirsin. Bütün içeriği formda görmek, galeri ya da ekip eklemek için <a href="/gelismis">Gelişmiş</a> kurucuya geçebilirsin.</li>
+  </ol>
+  <p>Jev parçaları birbirinden farklı tariflerle görür ("2 sütunlu ızgara, kartsız" gibi). Aynı tarifli iki parça arasında seçim yapılamayacağı için Jev'e her bölümde en fazla on iki farklı tarif sorulur; bölüme uyan diğer parçalar "Daha fazla göster" listesinde kurallara göre sıralanır.</p>
 
   <h2>Neden tasarım yönü?</h2>
   <p>Yapay zekâ ile üretilmiş sitelerin birbirine benzemesinin nedeni çoğunlukla bileşenler değil, her yerde aynı olan varsayılanlardır: aynı sistem yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası, hep aynı zeminde tekrar eden bölümler. Bir tasarımcıyı ayıran şey tutarlı bir sanat yönüdür: yazı tipi seçimi, renk, köşe ve boşluk ritmi, neyin bilerek çıkarıldığı.</p>
   <p>Bu araçta her tasarım yönü bu kararları değişkenler olarak taşır. Farklı kütüphanelerden gelen bileşenlerin başlıkları, düğmeleri, fiyatları ve zeminleri aynı yönle biçimlenir; sayfa tek elden çıkmış gibi durur.</p>
   <div id="yonler"><p class="hint">Yükleniyor…</p></div>
 
-  <h2>Bir sayfanın kurulması</h2>
+  <h2>Gelişmiş kurucuda bir sayfanın kurulması</h2>
   <ol class="flow">
     <li><b>İçerik.</b> Formda marka, giriş, özellikler, adımlar, rakamlar, grafik, galeri, yorumlar, ekip, fiyatlar, sık sorulanlar, çağrı ve alt bilgi bölümlerini doldurursun. Doldurmadığın isteğe bağlı bölümler sayfaya girmez.</li>
     <li><b>Tasarım yönü.</b> Jev'e sekiz yön sorulur; Jev içeriğin sektörüne ve tonuna göre seçer ve her yön için bir olasılık verir. En olası üç yön, üç aday sayfanın yönü olur.</li>
@@ -90,7 +100,7 @@
     <p><b>Charts.css</b>: Rami Yushuvaev, MIT lisansı. Yalnızca CSS ile çizilen grafikler; veriler gerçek bir HTML tablosu olarak durur, ekran okuyucular okuyabilir. <a href="https://github.com/ChartsCSS/charts.css">github.com/ChartsCSS/charts.css</a></p>
     <p><b>Tailwind CSS</b>: MIT lisansı. Bileşenlerin kullandığı sınıflar tek bir CSS dosyasına derlenir.</p>
   </div>
-  <a class="back" href="/">Kurucuya dön</a>
+  <a class="back" href="/">Garaja dön</a>
 </main>
 <script type="module">
   import { HAVUZ } from "/shared/havuz.js";

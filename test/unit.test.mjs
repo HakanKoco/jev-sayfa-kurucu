@@ -4,7 +4,10 @@ import fs from "node:fs";
 import { validateContent, contentStats, safeHref, safeImage, parseNum, ContentError, SECTIONS } from "../public/shared/content.js";
 import { HAVUZ } from "../public/shared/havuz.js";
 import { YONLER, YON_ADLARI, yonCss, fontUrl, parlaklik } from "../public/shared/yonler.js";
-import { byId, uygun, kisaListe, buildState, yonSorusu, bolumSorulari, ucYon, sayfaKur, ritimDuzelt, zeminDagit, ozgunlukPuani, elestirmenSorusu, elestirmenOku, kuralYonleri, hazirla, listeler, tarif, yerlesimImzasi } from "../public/shared/secim.js";
+import { byId, uygun, kisaListe, buildState, yonSorusu, bolumSorulari, ucYon, sayfaKur, ritimDuzelt, zeminDagit, ozgunlukPuani, elestirmenSorusu, elestirmenOku, kuralYonleri, hazirla, listeler, tarif, yerlesimImzasi, garajAdaylari, garajListeleri, garajSorulari, garajSirala, yonSiralamasi, garajVarsayilan, garajSayfasi } from "../public/shared/secim.js";
+import { SEKTORLER, sablonIcerik, ornekYollari, BASTA_KAPALI } from "../public/shared/sablonlar.js";
+import { doldur } from "../public/shared/doldur.js";
+import { parseHTML } from "linkedom";
 import { PRESETS } from "../public/shared/presets.js";
 
 let n = 0;
@@ -169,6 +172,71 @@ t("eleştirmen: üç sayfa tarif edilir; cevap yoksa en özgün sayfa", () => {
   assert.equal(k.kaynak, "kural");
   assert.ok(k.secim >= 0 && k.secim < 3);
   assert.ok(tarif(byId[sayfalar[0].picks.giris.id]).length > 5);
+});
+
+t("garaj şablonları: her sektör geçerli içerik verir; sayı ve fiyat bölümleri başta kapalı, örnek yazılar listelenir", () => {
+  assert.ok(SEKTORLER.length >= 8);
+  for (const sk of SEKTORLER) {
+    const { icerik, ornekler } = sablonIcerik({ marka: "Deneme", sektor: sk.id, baslik: sk.ornekBaslik });
+    const c = validateContent(icerik);
+    for (const b of ["ozellikler", "adimlar", "sss", "cagri", ...BASTA_KAPALI]) assert.ok(c[b], `${sk.id}: ${b}`);
+    assert.equal(c.renkOzel, false, "renk yönden gelir");
+    assert.ok(!ornekler.includes("giris.baslik") && !ornekler.includes("marka"), "kullanıcının yazdıkları örnek sayılmaz");
+    assert.ok(ornekler.includes("ozellikler.liste.0.metin") && ornekler.includes("fiyatlar.liste.0.fiyat"));
+    assert.ok(!ornekler.some((y) => /^menu\.|\.birincil\./.test(y)), "menü ve düğme yazıları uyarı listesinde değil");
+    assert.doesNotMatch(JSON.stringify(icerik), /yorumlar|lorem/i, "şablonda uydurma müşteri yorumu yok");
+  }
+  assert.deepEqual(ornekYollari({ giris: { baslik: "a", metin: "b", birincil: { etiket: "c", adres: "#x" } } }), ["giris.metin"]);
+});
+
+t("garaj: önizlemedeki her düzeltilebilir yazı içerikte doğru alanı gösterir (bütün havuz)", () => {
+  const c = validateContent(sablonIcerik({ marka: "Mavi Çizgi", sektor: "spor", baslik: "Sahaya çıkmak için hiç geç değil" }).icerik);
+  const getIn = (o, yol) => yol.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
+  let toplam = 0;
+  for (const comp of HAVUZ) {
+    if (!c[comp.bolum] && !["ust", "giris", "alt"].includes(comp.bolum)) continue;
+    const { document } = parseHTML(`<!doctype html><html><body>${fs.readFileSync(new URL(`../public/bilesen/${comp.file}.html`, import.meta.url), "utf8")}</body></html>`);
+    const el = document.body.firstElementChild;
+    if (!doldur(el, comp.bolum, c, { duzenle: true }).ok) continue;
+    for (const a of el.querySelectorAll("[data-alan]")) {
+      const yol = a.getAttribute("data-alan");
+      assert.equal(a.textContent.replace(/\s+/g, " ").trim(), String(getIn(c, yol)).replace(/\s+/g, " ").trim(), `${comp.id}: ${yol}`);
+      toplam++;
+    }
+    // düzenleme kapalıyken iz kalmaz
+    const { document: d2 } = parseHTML(`<!doctype html><html><body>${fs.readFileSync(new URL(`../public/bilesen/${comp.file}.html`, import.meta.url), "utf8")}</body></html>`);
+    const e2 = d2.body.firstElementChild;
+    doldur(e2, comp.bolum, c, {});
+    assert.equal(e2.querySelectorAll("[data-alan]").length, 0, comp.id);
+  }
+  assert.ok(toplam > 800, `${toplam} yazı işaretlendi`);
+});
+
+t("garaj sıralaması: Jev'e farklı tarifli en fazla 12 aday; cevaba göre sıralı, kalanlar kurala göre; cevap yoksa kural", () => {
+  const c = validateContent(sablonIcerik({ marka: "X", sektor: "yazilim", baslik: "Faturanı otuz saniyede kes" }).icerik);
+  const { s, secs } = hazirla(c);
+  const g = garajAdaylari("alt", "teknik", c, s);
+  assert.ok(g.sor.length <= 12 && g.tum.length >= g.sor.length);
+  assert.equal(new Set(g.sor.map((x) => tarif(byId[x.id]))).size, g.sor.length, "Jev'e aynı tarifle iki aday gitmez");
+  const G = garajListeleri(c, s, secs, "teknik");
+  const q = garajSorulari("teknik", G);
+  assert.ok(Object.keys(q).every((k) => k.startsWith("g_")));
+  const ids = G.ozellikler.sor.map((x) => x.id);
+  const olas = Object.fromEntries(ids.map((id, i) => [id, i === ids.length - 1 ? 0.6 : 0.4 / (ids.length - 1)]));
+  const r = garajSirala(G, { g_ozellikler: ch(ids.at(-1), 0.6, olas) });
+  assert.equal(r.ozellikler.siralama[0].id, ids.at(-1), "Jev'in en olası gördüğü başa geçer");
+  assert.equal(r.ozellikler.kaynak, "jev");
+  assert.ok(r.ozellikler.siralama.slice(ids.length).every((x) => x.olasilik === null), "Jev'e sorulmayanların olasılığı yok");
+  assert.equal(r.ozellikler.siralama.length, G.ozellikler.tum.length);
+  assert.equal(r.sss.kaynak, "kural");
+  const y = yonSiralamasi(ch("sakin", 0.5, { sakin: 0.5, teknik: 0.3, editoryal: 0.2 }), c);
+  assert.deepEqual(y.siralama.slice(0, 3).map((x) => x.yon), ["sakin", "teknik", "editoryal"]);
+  assert.equal(y.siralama.length, 8);
+  assert.equal(yonSiralamasi(undefined, c).kaynak, "kural");
+  const v = garajVarsayilan(r);
+  assert.equal(Object.keys(v).length, Object.keys(r).length);
+  const sf = garajSayfasi("teknik", v);
+  assert.equal(sf.zeminler.ust, "a");
 });
 
 console.log(`\nbirim: ${n} test geçti`);

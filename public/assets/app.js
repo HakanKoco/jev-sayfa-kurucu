@@ -6,6 +6,7 @@ import { validateContent, SECTION_LABEL, ContentError } from "/shared/content.js
 import { byId, tarif, kisaListe, sayfaKur, hazirla, MIN_GUVEN } from "/shared/secim.js";
 import { YONLER, YON_ADLARI } from "/shared/yonler.js";
 import { buildPage } from "/shared/render.js";
+import { cerceveYerlesimi, kucult as kucultDoc, mutlak, dosyaAdi, indir, sekmedeAc, kisaKaynak } from "/assets/sayfa-araclari.js";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "jev-sayfa-kurucu-v1";
@@ -369,7 +370,6 @@ function sayfaKarti(sf, i) {
   );
 }
 
-const kisaKaynak = (k) => k.replace(/^src\/(components\/oxbow\/marketing\/|app\/components\/|blocks\/)?/, "").replace(/^(public\/tailwindBrightSections\/|components\/|marketing\/|to-review\/)/, "").replace(/\.(astro|html|js)(#\d+)?$/, "");
 
 function pickItem(sec, p) {
   const probs = p.olasiliklar || {};
@@ -492,66 +492,17 @@ function scrollPreview(sec, showTab = false) {
   if (showTab && matchMedia("(max-width: 960px)").matches) setTab("onizleme");
 }
 function layoutFrame() {
-  const vp = $("viewport");
-  const box = $("frameBox");
-  const W = vp.clientWidth - 32;
-  const H = vp.clientHeight - 32;
-  if (W <= 0 || H <= 0) return;
-  const [base, maxH] = state.device === "mobil" ? [390, 844] : [1280, 820];
-  const scale = Math.min(1, W / base);
-  box.style.width = `${base}px`;
-  // Çerçeve gerçek bir ekran kadar yüksek olur: "h-screen" kullanan bileşenler önizlemede de gerçekteki gibi görünür
-  box.style.height = `${Math.min(maxH, Math.floor(H / scale))}px`;
-  box.style.transform = `scale(${scale})`;
-  box.style.left = `${16 + Math.max(0, (W - base * scale) / 2)}px`;
+  cerceveYerlesimi($("viewport"), $("frameBox"), state.device);
 }
 new ResizeObserver(layoutFrame).observe($("viewport"));
 
-/**
- * Kullanılmayan CSS'i atar: önizleme belgesindeki ilk <style> (Tailwind) kurallarından yalnızca sayfadaki bir öğeyle
- * eşleşenleri tutar. @layer/@media gibi grup kuralları içleri süzülerek korunur. Hata olursa CSS'e dokunmaz.
- */
-function kucult(html) {
-  try {
-    const doc = $("frame").contentDocument;
-    const style = doc && doc.querySelector("style");
-    if (!style || !style.sheet) return html;
-    const eslesir = (sel) => sel.split(",").some((x) => {
-      const t = x.replace(/::?[a-z-]+(\([^)]*\))?/gi, "").trim();
-      if (!t || t === "*" || /^(html|body|:root)$/.test(t)) return true;
-      try { return Boolean(doc.querySelector(t)); } catch { return true; }
-    });
-    const yaz = (rule) => {
-      if (rule.selectorText != null) return eslesir(rule.selectorText) ? rule.cssText : "";
-      if (rule.cssRules && !/^@(-webkit-)?keyframes/.test(rule.cssText)) {
-        const ic = [...rule.cssRules].map(yaz).join("");
-        if (!ic) return /^@layer [^{]+;/.test(rule.cssText) ? rule.cssText : "";
-        return `${rule.cssText.slice(0, rule.cssText.indexOf("{"))}{${ic}}`;
-      }
-      return rule.cssText;
-    };
-    const css = [...style.sheet.cssRules].map(yaz).join("\n");
-    const i = html.indexOf("<style>");
-    const j = html.indexOf("</style>", i);
-    return i < 0 || j < 0 ? html : `${html.slice(0, i)}<style>${css}${html.slice(j)}`;
-  } catch {
-    return html;
-  }
-}
-function absolutized(html) {
-  // İndirilen dosyada site içi görseller çalışsın diye mutlak adrese çevir
-  return html.replace(/(src|href)="\/(?!\/)/g, `$1="${location.origin}/`).replace(/url\(&quot;\/(?!\/)/g, `url(&quot;${location.origin}/`);
-}
-const TR = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
-const fileName = () => `${(state.content.marka || "sayfa").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, (c) => TR[c]).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sayfa"}-ana-sayfa.html`;
+const kucult = (html) => kucultDoc(html, $("frame").contentDocument);
+const fileName = () => dosyaAdi(state.content.marka);
 function download() {
-  const a = h("a", { href: URL.createObjectURL(new Blob([absolutized(kucult(state.html))], { type: "text/html;charset=utf-8" })), download: fileName() });
-  document.body.append(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  indir(mutlak(kucult(state.html)), fileName());
 }
 function openTab() {
-  window.open(URL.createObjectURL(new Blob([absolutized(kucult(state.html))], { type: "text/html;charset=utf-8" })), "_blank", "noopener");
+  sekmedeAc(mutlak(kucult(state.html)));
 }
 
 // ---------------------------------------------------------------- sekmeler

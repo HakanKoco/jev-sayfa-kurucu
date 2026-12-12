@@ -345,3 +345,77 @@ export function hazirla(content) {
 export function listeler(content, s, secs, yonler) {
   return yonler.map((yon) => Object.fromEntries(secs.map((sec) => [sec, kisaListe(sec, yon, content, s)]).filter(([, l]) => l.adaylar.length)));
 }
+
+// ---------------------------------------------------------------- garaj: kullanıcı seçer, Jev sıralar
+/**
+ * Garajda bir bölümün parçaları. Jev'e en fazla k farklı tarifli aday sorulur (aynı cümleler arasında seçim yapılamaz);
+ * bölüme uyan diğer parçalar "daha fazla" listesinde kural puanına göre durur.
+ */
+export function garajAdaylari(sec, yonAd, content, s, k = 12) {
+  const havuz = sec === "grafik" ? GRAFIK_ADAY : HAVUZ.filter((c) => c.bolum === sec);
+  const uygunlar = havuz
+    .filter((c) => uygun(c, sec, content, s) === true)
+    .map((c) => ({ id: c.id, puan: puan(c, sec, yonAd, content, s), tarif: tarif(c) }))
+    .sort((a, b) => b.puan - a.puan || a.id.localeCompare(b.id));
+  const sor = [];
+  const gorulen = new Set();
+  for (const x of uygunlar) if (sor.length < k && !gorulen.has(x.tarif)) { sor.push(x); gorulen.add(x.tarif); }
+  return { sor: sor.map(({ id, puan: p }) => ({ id, puan: p })), tum: uygunlar.map(({ id, puan: p }) => ({ id, puan: p })) };
+}
+export function garajListeleri(content, s, secs, yon, k = 12) {
+  return Object.fromEntries(secs.map((sec) => [sec, garajAdaylari(sec, yon, content, s, k)]).filter(([, g]) => g.tum.length));
+}
+export function garajSorulari(yon, G) {
+  const y = YONLER[yon];
+  const q = {};
+  for (const [sec, g] of Object.entries(G)) {
+    if (g.sor.length < 2) continue;
+    q[`g_${sec}`] = {
+      type: "choice",
+      instructions:
+        `Tasarım yönü: ${y.ad} (${y.kisa}). "${SECTION_LABEL[sec]}" bölümü için bu yöne ve içeriğe en uygun bileşeni seç. ` +
+        "Yazı tipi, renk ve köşeler yöne göre ayrıca ayarlanacak; sen yerleşimi seç. Her sitede görülen kalıp düzenlerden kaçın.",
+      criteria: Object.fromEntries(g.sor.map((a) => [a.id, tarif(byId[a.id])])),
+    };
+  }
+  return q;
+}
+/** Jev'in cevaplarından her bölüm için sıralı parça listesi: önce Jev'e sorulanlar olasılığa göre, sonra diğerleri kurala göre */
+export function garajSirala(G, cevaplar) {
+  return Object.fromEntries(Object.entries(G).map(([sec, g]) => {
+    const keys = g.sor.map((x) => x.id);
+    const r = keys.length > 1 ? cevapOku(cevaplar?.[`g_${sec}`], keys, 0) : null;
+    const olas = r?.olasiliklar || null;
+    const p = (id) => (olas ? Number(olas[id]) || 0 : id === r?.value ? 1 : 0);
+    const sorulan = [...g.sor].sort((a, b) => (r ? p(b.id) - p(a.id) : 0) || b.puan - a.puan).map((x) => ({ id: x.id, olasilik: olas ? p(x.id) : null }));
+    const diger = g.tum.filter((x) => !keys.includes(x.id)).map((x) => ({ id: x.id, olasilik: null }));
+    const kaynak = keys.length < 2 ? "tek" : r ? "jev" : "kural";
+    return [sec, { siralama: [...sorulan, ...diger], kaynak, guven: r?.guven ?? null }];
+  }));
+}
+/** Yön cevabından sekiz yönün sıralaması; cevap yoksa içerikteki anahtar kelimelere göre */
+export function yonSiralamasi(ans, content) {
+  const r = cevapOku(ans, YON_ADLARI, 0);
+  if (r?.olasiliklar) {
+    const siralama = YON_ADLARI.map((yon) => ({ yon, olasilik: Number(r.olasiliklar[yon]) || 0 })).sort((a, b) => b.olasilik - a.olasilik);
+    return { siralama, kaynak: "jev" };
+  }
+  const kural = kuralYonleri(content);
+  const sira = r ? [r.value, ...kural.filter((k) => k !== r.value)] : kural;
+  return { siralama: sira.map((yon) => ({ yon, olasilik: null })), kaynak: r ? "jev" : "kural" };
+}
+/** Garajdaki seçimlerden sayfa: zeminler yönün ritmine göre dağıtılır */
+export function garajSayfasi(yon, secimler) {
+  const picks = Object.fromEntries(Object.entries(secimler).map(([sec, id]) => [sec, { id }]));
+  return { yon, picks, zeminler: zeminDagit(yon, picks) };
+}
+/** Garajın ilk seçimleri: her bölümde Jev'in ilk sırası; aynı düzen arka arkaya gelirse sıradaki aday */
+export function garajVarsayilan(siralar) {
+  const picks = Object.fromEntries(Object.entries(siralar).map(([sec, b]) => {
+    const adaylar = b.siralama.slice(0, 6).map((x) => x.id);
+    const olasiliklar = b.siralama.some((x) => x.olasilik != null) ? Object.fromEntries(b.siralama.map((x) => [x.id, x.olasilik || 0])) : null;
+    return [sec, { id: adaylar[0], adaylar, olasiliklar }];
+  }));
+  ritimDuzelt(picks);
+  return Object.fromEntries(Object.entries(picks).map(([sec, p]) => [sec, p.id]));
+}

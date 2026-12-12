@@ -1,4 +1,5 @@
 // POST /api/compose — içeriğe göre üç aday ana sayfa kurar ve Jev'e en iyisini seçtirir.
+// { garaj: true } ile: Jev tasarım yönlerini ve her bölümün parçalarını olasılığa göre sıralar, seçimi kullanıcı yapar.
 //  1. Jev tasarım yönünü seçer (8 yönden; en olası üçü alınır).
 //  2. Her yön için her bölümde kod uygun bileşenleri eler ve yöne göre 5 aday sıralar; Jev birini seçer.
 //  3. Kod sayfa ritmini düzeltir, zeminleri dağıtır, özgünlük puanını hesaplar.
@@ -8,7 +9,9 @@
 import { withApi } from "../lib/http.js";
 import { textAsk, ProviderError } from "../lib/providers.js";
 import { validateContent, ContentError, SECTION_LABEL } from "../public/shared/content.js";
-import { buildState, yonSorusu, ucYon, bolumSorulari, sayfaKur, elestirmenSorusu, elestirmenOku, hazirla, listeler } from "../public/shared/secim.js";
+import { buildState, yonSorusu, ucYon, bolumSorulari, sayfaKur, elestirmenSorusu, elestirmenOku, hazirla, listeler, garajListeleri, garajSorulari, garajSirala, yonSiralamasi } from "../public/shared/secim.js";
+import { YONLER } from "../public/shared/yonler.js";
+import { SEKTOR } from "../public/shared/sablonlar.js";
 
 const CONTEXT =
   "Aşağıda bir web sitesi ana sayfasının içeriği ve içerikten ölçülen özellikler var. Bu sayfa hazır bileşen kütüphanelerinden kurulacak. " +
@@ -41,6 +44,20 @@ export default withApi(
     const durum = { provider: null, model: null, uyari: null };
     const state = buildState(content);
     const { s, secs } = hazirla(content);
+
+    // Garaj: kullanıcı seçer, Jev sıralar. Yön verilmemişse önce sekiz yön sıralanır; sonra seçilen yön için her bölümün parçaları.
+    if (body.garaj) {
+      if (body.sektor && SEKTOR[body.sektor]) state.sektor = SEKTOR[body.sektor].ad;
+      let yon = null;
+      let secilen = typeof body.yon === "string" && YONLER[body.yon] ? body.yon : null;
+      if (!secilen) {
+        yon = yonSiralamasi((await sor(state, yonSorusu(), durum)).yon, content);
+        secilen = yon.siralama[0].yon;
+      }
+      const G = garajListeleri(content, s, secs, secilen);
+      const bolumler = garajSirala(G, await sor({ ...state, yon: YONLER[secilen].ad }, garajSorulari(secilen, G), durum));
+      return { ...durum, yon, secilen, bolumler };
+    }
 
     // 1. tasarım yönü
     const yonCevap = await sor(state, yonSorusu(), durum);

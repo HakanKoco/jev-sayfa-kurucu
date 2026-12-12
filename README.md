@@ -1,15 +1,25 @@
 # Jev Sayfa Kurucu
 
-Sitenin içeriğini formda yazarsın. Jev önce işin karakterine uyan bir **tasarım yönü** seçer, sonra altı açık kaynak kütüphaneden gelen **200 hazır bileşen** arasından her bölüme uyanı seçer. Üç farklı yönde üç aday sayfa kurulur; Jev bir tasarım yönetmeni gibi bunlardan birini önerir. Ana sayfa tek bir HTML dosyası olarak indirilir.
+Bir oyundaki modifiye garajı gibi çalışır: üç soruya cevap verirsin (sitenin adı, ne iş yaptığın, ana başlığın). Jev sekiz **tasarım yönünü** ve altı açık kaynak kütüphaneden gelen **200 hazır bileşeni** senin işine göre olasılık sırasına dizer. Sen yönü ve her bölümün parçasını tek tek tıklayarak denersin, sayfa canlı değişir; beğendiğini bırakıp sıradakine geçersin. Yazıları önizlemede üzerine tıklayıp değiştirirsin. Sonunda ana sayfa tek bir HTML dosyası olarak indirilir.
 
 Amaç, yapay zekâ ile üretilmiş sitelerin hepsinin birbirine benzemesine (aynı yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası) karşı, tutarlı bir sanat yönüyle tek elden çıkmış gibi duran sayfalar kurmak.
 
 **Canlı sürüm:** https://jev-sayfa-kurucu.vercel.app
 **Nasıl çalıştığı, tasarım yönleri ve bileşen havuzu:** https://jev-sayfa-kurucu.vercel.app/nasil-calisir
 
-![Üç aday sayfa ve Jev'in seçimleri](docs/ekran/kurucu-secimler.png)
+![Garaj: Jev'in sıraladığı parçalar solda, canlı önizleme sağda](docs/ekran/garaj-parca.png)
 
-*Ekran görüntüsü otomatik testte, sahte bir Jev sunucusuyla alındı; canlı sürümde seçimleri gerçek Jev yapar.*
+*Ekran görüntüleri otomatik testte, sahte bir Jev sunucusuyla alındı; canlı sürümde sıralamayı gerçek Jev yapar.*
+
+### Garaj adımları
+
+1. **Üç soru:** Sitenin adı, sektör (on seçenek) ve ana başlık. Diğer bölümler sektöre göre hazırlanmış **sabit örnek metinlerle** gelir (`public/shared/sablonlar.js`); bu metinleri model yazmaz.
+2. **Tasarım yönü ve renk:** Jev sekiz yönü olasılığa göre sıralar, ilk tercihi seçili gelir. Bir yöne tıklayınca yazı tipi, renk, köşe ve boşluklar hemen değişir; Jev o yön için parçaları yeniden sıralar. Renk yönün kendisinden gelir, istenirse marka rengi seçilir.
+3. **Bölüm bölüm parçalar:** Her bölümde Jev'in sıraladığı ilk 6 parça olasılıklarıyla görünür; "Daha fazla göster" o bölüme uyan bütün parçaları açar. Tıklanan parça önizlemeye hemen takılır. Bölümler çıkarılıp eklenebilir; sayı ve fiyat içeren Rakamlar ve Fiyatlar başta kapalıdır.
+4. **Yerinde düzeltme:** Önizlemedeki her yazıya tıklanıp değiştirilebilir. Hâlâ örnek metin olan yazılar sarı çizgiyle işaretlidir; son adımda kaç tane kaldığı listelenir ve tıklanınca o yazıya gidilir.
+5. **Bitir:** HTML indir, yeni sekmede aç ya da içeriği "Gelişmiş" kurucuya aktar.
+
+Garaj tarayıcıda kaldığı yerden devam eder. **Gelişmiş** (`/gelismis`) ilk sürümün arayüzüdür: bütün içerik formda ya da JSON olarak yazılır; galeri, yorumlar, ekip ve grafik gibi bölümler orada eklenir; Jev üç aday sayfa kurup birini önerir.
 
 ## Ne yapar?
 
@@ -46,13 +56,22 @@ Dört örnek içerik var (kahveci, fatura uygulaması, kamp kiralama, Güven Kat
 
 ## Nasıl çalışır?
 
+### Garajda Jev'in işi
+
+- **Yön sıralaması** (`api/compose.js`, `{ garaj: true }`): Jev'e sekiz seçenekli bir `choice` sorusu gider; cevaptaki olasılıklar yönlerin sırasıdır. İstekte sektör de yazılır.
+- **Parça sıralaması:** Seçilen yön için her bölümde kod uygun parçaları eler (fotoğraf, öğe sayısı, başlık yeri) ve yönün tercihlerine göre puanlar. Birbirinden **farklı tarifli** en fazla 12 aday Jev'e sorulur (aynı cümleler arasında seçim yapılamaz); Jev'in olasılıkları sırayı belirler. Jev'e sorulmayan diğer uygun parçalar kurala göre sıralanır ve öyle etiketlenir.
+- **Varsayılan:** Her bölümde Jev'in ilk sıradaki parçası takılı gelir; aynı düzen arka arkaya gelecekse sıradakine geçilir. Kullanıcının elle seçtiği parça yön değişince de korunur.
+- Jev'e ulaşılamazsa aynı sorular Gemini'ye sorulur; o da yoksa sıralamayı kurallar yapar ve arayüz bunu söyler.
+
+### Gelişmiş kurucuda
+
 1. **İçerik** (`public/shared/content.js`): Form; marka, giriş, özellikler, adımlar, rakamlar, grafik, galeri, yorumlar, ekip, fiyatlar, sık sorulanlar, çağrı ve alt bilgi. Doldurulmayan isteğe bağlı bölümler sayfaya girmez. Marka rengi isteğe bağlıdır: "Kendi marka rengimi kullan" kutusu işaretli değilse her aday sayfa kendi yönünün rengini kullanır.
 2. **Yön** (`api/compose.js`, 1. istek): Jev'e 8 seçenekli bir `choice` sorusu gider. Olasılığı en yüksek üç yön, üç aday sayfanın yönü olur.
 3. **Eleme ve kısa liste** (`public/shared/secim.js`): Kod her bölüm için havuzu eler (fotoğraf verdiysen fotoğraf gösteremeyenler, öğe sayın için sınanmamış olanlar, başlığına yer olmayanlar, 4'ten fazla adımı tek sırada gösteremeyen zaman çizelgeleri) ve kalanları yönün tercihlerine göre puanlar. Farklı yerleşimler öne alınarak en fazla 5 aday kalır.
 4. **Bölüm seçimi** (2. istek): Üç yönün bütün bölümleri tek istekte Jev'e sorulur. Jev'in güveni %40'ın altındaysa kural puanı en yüksek aday kullanılır ve arayüzde "Kurala göre" yazar.
 5. **Ritim:** Kod aynı düzenin arka arkaya gelmesini ve birden fazla "ortalanmış kart ızgarası"nı engeller, bölüm zeminlerini yönün ritmine göre dağıtır, her sayfa için bir özgünlük puanı hesaplar.
 6. **Eleştirmen** (3. istek): Üç sayfa yönleri, bölüm düzenleri ve özgünlük notlarıyla Jev'e anlatılır; Jev en uygununu seçer.
-7. **Doldurma** (`public/shared/doldur.js`, `render.js`): Bileşenin iskeleti tarayıcıda açılır, işaretli yuvalara kullanıcının metinleri yazılır, kullanılmayan her şey budanır. Grafikler gerçek bir `<table>` olarak yazılır. İndirilen dosyaya yalnızca sayfada kullanılan CSS kuralları girer.
+7. **Doldurma** (`public/shared/doldur.js`, `render.js`): Bileşenin iskeleti tarayıcıda açılır, işaretli yuvalara kullanıcının metinleri yazılır, kullanılmayan her şey budanır. Garajda her yazıya içerikteki yeri (`data-alan`) eklenir; önizlemede düzeltmeyi bu sağlar, indirilen dosyada bu iz bulunmaz. Grafikler gerçek bir `<table>` olarak yazılır. İndirilen dosyaya yalnızca sayfada kullanılan CSS kuralları girer.
 8. **Sonuç:** Arayüz üç aday sayfayı, Jev'in önerisini ve her bölümün adaylarını olasılıklarıyla gösterir. Aday sayfalar arasında geçilebilir, yön elle değiştirilebilir, bir bölümün bileşeni elle seçilebilir.
 
 Jev'e ulaşılamazsa aynı sorular Gemini'ye sorulur; o da yoksa her adım kurallarla yapılır ve arayüz bunu söyler.
@@ -103,7 +122,7 @@ JEV_URL=http://127.0.0.1:8787/v1/systemone JEV_API_KEY=test-jev npm run dev   # 
 
 ```bash
 npm test             # birim + 32 örnek × yön sayfa kurma + API testleri
-npm run test:e2e     # tarayıcıda uçtan uca (Playwright gerekir; yolu PW_PATH ile verilebilir)
+npm run test:e2e     # tarayıcıda uçtan uca: gelişmiş kurucu ve garaj (Playwright gerekir; yolu PW_PATH ile verilebilir)
 npm run build:css    # havuz ya da doldurma kodu değişince Tailwind CSS'i yeniden derle
 npm run havuz -- ../vendor   # havuzu kütüphane klonlarından yeniden üret (--red: elenenleri gerekçesiyle yaz)
 node test/onizleme.mjs       # örnek içeriklerle üç aday sayfanın tam ekran görüntüsü (test/out/onizleme)
@@ -127,4 +146,6 @@ node test/kontak.mjs giris   # bir bölümün bütün bileşenlerini aynı içer
 - Yazı tipleri Google Fonts'tan yüklenir; kullanıcı kendi yazı tipini seçemez, yönün yazı tipi çifti kullanılır.
 - Özellik simgeleri kaldırılıyor; Jev'in içeriğe göre anlamlı simge seçmesi henüz yok.
 - Özgünlük puanı kaba bir ölçü (düzen tekrarları, kart ızgarası, ortalama oranı); görsel bir değerlendirme değil.
+- Garajda bağlantı adresleri (menü, düğmeler) önizlemeden değiştirilemez; çağrı düğmesi ve iletişim bilgileri kendi adımlarında, diğerleri Gelişmiş'te düzenlenir.
+- Jev parçaları yalnızca metin tariflerinden tanır (ör. "2 sütunlu ızgara, kartsız"); bileşenin görüntüsünü görmez. Benzer tarifli parçalar arasında olasılıklar birbirine yakın çıkabilir.
 - Hız sınırı sunucu örneği başınadır (IP başına 10 dakikada 40 sayfa); Vercel'de soğuk başlatmada sıfırlanır.

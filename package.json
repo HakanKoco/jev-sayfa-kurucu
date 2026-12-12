@@ -10,7 +10,7 @@
     "havuz": "node scripts/havuz.mjs",
     "build:css": "node scripts/build-css.mjs",
     "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs",
-    "test:e2e": "node test/e2e.test.mjs"
+    "test:e2e": "node test/e2e.test.mjs && node test/garaj.e2e.mjs"
   },
   "devDependencies": {
     "@fontsource/anton": "^5.3.1",

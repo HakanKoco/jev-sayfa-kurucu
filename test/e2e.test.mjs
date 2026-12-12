@@ -39,7 +39,7 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await offline(p);
-  await rebuilt(p, () => p.goto(B));
+  await rebuilt(p, () => p.goto(`${B}/gelismis`));
 
   for (const preset of ["kafe", "fatura", "kamp", "guven"]) {
     if ((await p.inputValue("#preset")) !== preset) await rebuilt(p, () => p.selectOption("#preset", preset));

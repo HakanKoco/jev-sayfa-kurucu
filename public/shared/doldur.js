@@ -10,10 +10,33 @@ const $$ = (r, s) => [...r.querySelectorAll(s)];
 const role = (r, y) => (r.getAttribute && r.getAttribute("data-y") === y ? r : $(r, `[data-y="${y}"]`));
 const roles = (r, y) => [...(r.getAttribute && r.getAttribute("data-y") === y ? [r] : []), ...$$(r, `[data-y="${y}"]`)];
 
+// Garajda önizlemedeki yazıya tıklayıp düzeltmek için: doldurulan her öğeye içerikteki yolu yazılır (data-alan).
+// Yalnızca opts.duzenle verildiğinde; indirilen sayfada bu öznitelik olmaz.
+let ALAN = false;
+const alan = (el, yol) => { if (ALAN && yol && el) el.setAttribute("data-alan", yol); };
+const yolDegeri = (c, yol) => yol.split(".").reduce((x, k) => (x == null ? undefined : x[k]), c);
+const sade = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+/**
+ * Yol yazılan öğe bazen metinden fazlasını kapsar (ör. logo rolü bütün alt bilgi kabına verilmiş olabilir).
+ * Yolu, metni tam olarak taşıyan en içteki öğeye taşır; bulunamazsa siler. Böylece tıklanan yazı yalnızca kendi alanını değiştirir.
+ */
+function alanDuzelt(root, c) {
+  for (const e of [root, ...$$(root, "[data-alan]")]) {
+    const yol = e.getAttribute("data-alan");
+    if (!yol) continue;
+    const v = sade(yolDegeri(c, yol));
+    if (sade(e.textContent) === v) continue;
+    e.removeAttribute("data-alan");
+    const hedef = [...$$(e, "*")].reverse().find((x) => sade(x.textContent) === v && !x.querySelector("[data-alan]"));
+    if (hedef && !hedef.hasAttribute("data-alan")) hedef.setAttribute("data-alan", yol);
+  }
+}
+
 /** Rol öğesindeki belirteci metinle değiştirir; metin boşsa öğeyi siler. */
-function setText(el, text) {
+function setText(el, text, yol) {
   if (!el) return false;
   if (!text) { el.remove(); return false; }
+  alan(el, yol);
   const doc = el.ownerDocument;
   const walker = doc.createTreeWalker(el, 4);
   let done = false;
@@ -26,8 +49,9 @@ function setText(el, text) {
   if (!done) el.append(doc.createTextNode(text));
   return true;
 }
-function setHeading(el, text, vurgu) {
+function setHeading(el, text, vurgu, yol) {
   if (!el) return false;
+  alan(el, yol);
   const v = role(el, "vurgu");
   if (v && vurgu && text.includes(vurgu)) {
     const [once, ...rest] = text.split(vurgu);
@@ -44,9 +68,9 @@ function setHeading(el, text, vurgu) {
     return true;
   }
   if (v) v.remove();
-  return setText(el, text);
+  return setText(el, text, yol);
 }
-function asLink(el, link) {
+function asLink(el, link, yol) {
   if (!el) return false;
   if (!link || !link.etiket) { el.remove(); return false; }
   let a = el;
@@ -59,7 +83,7 @@ function asLink(el, link) {
   }
   a.setAttribute("href", link.adres || "#");
   $$(a, "svg, img").forEach((s) => s.remove()); // düğmeye eklenmiş ok simgeleri ve avatarlar: şablon süsü
-  setText(a, link.etiket);
+  setText(a, link.etiket, yol && `${yol}.etiket`);
   return true;
 }
 function setImage(el, src, alt) {
@@ -169,6 +193,7 @@ const FILL = {
       // logo bir svg/görsel olabilir: yerine marka adı yazılır (ekran okuyucu metni de atılır)
       $$(logo, "svg, img, .sr-only").forEach((x) => x.remove());
       logo.replaceChildren(logo.ownerDocument.createTextNode(c.marka));
+      alan(logo, "marka");
       if (!/\b(flex|inline-flex|block)\b/.test(logo.getAttribute("class") || "")) logo.classList.add("inline-block");
     }
     const menu = role(root, "menu");
@@ -179,63 +204,84 @@ const FILL = {
       else if (tpl) {
         const t = tpl.cloneNode(true);
         tpl.remove();
-        c.menu.forEach((l) => {
+        c.menu.forEach((l, i) => {
           const e = t.cloneNode(true);
           const a = e.tagName === "A" ? e : $(e, "a");
           a.setAttribute("href", l.adres);
           a.setAttribute("data-r", "menu-oge");
-          setText(a, l.etiket);
+          setText(a, l.etiket, `menu.${i}.etiket`);
           menu.append(e);
         });
       }
     }
-    asLink(role(root, "dugme1"), c.dugme);
+    asLink(role(root, "dugme1"), c.dugme, "dugme");
     return [];
   },
   giris(root, c) {
     const g = c.giris;
-    setHeading(role(root, "baslik"), g.baslik, g.vurgu);
-    setText(role(root, "metin"), g.metin);
-    asLink(role(root, "dugme1"), g.birincil);
-    asLink(role(root, "dugme2"), g.ikincil);
+    setHeading(role(root, "baslik"), g.baslik, g.vurgu, "giris.baslik");
+    setText(role(root, "metin"), g.metin, "giris.metin");
+    asLink(role(root, "dugme1"), g.birincil, "giris.birincil");
+    asLink(role(root, "dugme2"), g.ikincil, "giris.ikincil");
     setImage(role(root, "gorsel") || role(root, "gorsel-bg"), g.gorsel, g.gorsel_aciklama);
     return [];
   },
   cagri(root, c) {
     const k = c.cagri;
-    setHeading(role(root, "baslik"), k.baslik, "");
-    setText(role(root, "metin"), [k.metin, k.not].filter(Boolean).join(" "));
-    asLink(role(root, "dugme1"), k.birincil);
-    asLink(role(root, "dugme2"), k.ikincil);
+    setHeading(role(root, "baslik"), k.baslik, "", "cagri.baslik");
+    setText(role(root, "metin"), [k.metin, k.not].filter(Boolean).join(" "), k.not ? null : "cagri.metin");
+    asLink(role(root, "dugme1"), k.birincil, "cagri.birincil");
+    asLink(role(root, "dugme2"), k.ikincil, "cagri.ikincil");
     setImage(role(root, "gorsel") || role(root, "gorsel-bg"), k.gorsel, k.gorsel_aciklama);
     return [];
   },
   // Özellikler bir sıra değildir: 01/02/03 numarası yalnızca adımlarda anlam taşır, özelliklerde simge yuvası kaldırılır
-  ozellikler(root, c, opts) { return liste(root, c.ozellikler, { ...opts, ikon: opts.ikon === "anlamli" ? "anlamli" : "kaldir" }, "o-baslik"); },
-  adimlar(root, c, opts) { return liste(root, c.adimlar, { ...opts, ikon: opts.ikon === "anlamli" ? "anlamli" : "numara" }, "o-baslik"); },
+  ozellikler(root, c, opts) { return liste(root, c.ozellikler, { ...opts, ikon: opts.ikon === "anlamli" ? "anlamli" : "kaldir" }, "o-baslik", "ozellikler"); },
+  adimlar(root, c, opts) { return liste(root, c.adimlar, { ...opts, ikon: opts.ikon === "anlamli" ? "anlamli" : "numara" }, "o-baslik", "adimlar"); },
   rakamlar(root, c) {
     const r = c.rakamlar;
-    head(root, r);
-    fillList(root, r.liste, (el, x) => { setText(role(el, "o-deger"), x.deger); setText(role(el, "o-etiket"), x.etiket); });
+    head(root, r, "rakamlar");
+    fillList(root, r.liste, (el, x, i) => {
+      // değer, etiketin içinde olabilir (ör. "<h3>⟦etiket⟧ <span>⟦değer⟧</span></h3>"): önce değer yazılır, etiket öğesine yol verilmez
+      const deger = role(el, "o-deger");
+      const etiket = role(el, "o-etiket");
+      setText(deger, x.deger, `rakamlar.liste.${i}.deger`);
+      if (etiket && deger && etiket.contains(deger)) {
+        setText(etiket, x.etiket);
+        // etiket metni değerle aynı öğede: düzeltilebilsin diye kendi öğesine alınır
+        const n = [...etiket.childNodes].find((k) => k.nodeType === 3 && k.nodeValue === x.etiket);
+        if (ALAN && n) { const sp = el.ownerDocument.createElement("span"); sp.textContent = x.etiket; alan(sp, `rakamlar.liste.${i}.etiket`); n.replaceWith(sp); }
+      } else setText(etiket, x.etiket, `rakamlar.liste.${i}.etiket`);
+    });
     return [];
   },
   fiyatlar(root, c) {
     const f = c.fiyatlar;
-    head(root, f);
-    fillList(root, f.liste, (el, t) => {
-      setText(role(el, "o-ad"), t.ad);
+    head(root, f, "fiyatlar");
+    fillList(root, f.liste, (el, t, i) => {
+      const y = `fiyatlar.liste.${i}`;
+      setText(role(el, "o-ad"), t.ad, `${y}.ad`);
       const fiyat = role(el, "o-fiyat");
       const donem = role(el, "o-donem");
       if (fiyat && donem && fiyat.contains(donem)) {
-        setText(donem, t.donem);
+        setText(donem, t.donem, `${y}.donem`);
         const walker = el.ownerDocument.createTreeWalker(fiyat, 4);
         let n;
-        while ((n = walker.nextNode())) if (/⟦/.test(n.nodeValue) && !donem.contains(n)) { n.nodeValue = `${t.fiyat} `; break; }
+        while ((n = walker.nextNode())) if (/⟦/.test(n.nodeValue) && !donem.contains(n)) {
+          if (ALAN) {
+            // fiyat ile dönem aynı öğede: fiyat metni kendi öğesine alınır ki ayrı düzeltilebilsin
+            const sp = el.ownerDocument.createElement("span");
+            sp.textContent = t.fiyat;
+            alan(sp, `${y}.fiyat`);
+            n.replaceWith(sp, el.ownerDocument.createTextNode(" "));
+          } else n.nodeValue = `${t.fiyat} `;
+          break;
+        }
       } else {
-        setText(fiyat, t.fiyat);
-        setText(donem, t.donem);
+        setText(fiyat, t.fiyat, `${y}.fiyat`);
+        setText(donem, t.donem, `${y}.donem`);
       }
-      setText(role(el, "o-aciklama"), t.aciklama);
+      setText(role(el, "o-aciklama"), t.aciklama, `${y}.aciklama`);
       setText(role(el, "o-rozet"), t.one_cikan ? "Önerilen" : "");
       const ul = role(el, "o-maddeler");
       if (ul) {
@@ -245,47 +291,54 @@ const FILL = {
         else {
           const tpl = li.cloneNode(true);
           li.remove();
-          t.ozellikler.forEach((m) => { const e = tpl.cloneNode(true); setText(e, m); ul.append(e); });
+          t.ozellikler.forEach((m, j) => {
+            const e = tpl.cloneNode(true);
+            // madde öğesi simge de içerebilir: yol, metnin yazıldığı en içteki öğeye verilir
+            setText(e, m);
+            const hedef = [...e.querySelectorAll("*"), e].find((x) => [...x.childNodes].some((n) => n.nodeType === 3 && n.nodeValue === m));
+            alan(hedef, `${y}.ozellikler.${j}`);
+            ul.append(e);
+          });
         }
       }
-      asLink(role(el, "o-dugme"), t.dugme || { etiket: "Seç", adres: "#" });
+      asLink(role(el, "o-dugme"), t.dugme || { etiket: "Seç", adres: "#" }, t.dugme ? `${y}.dugme` : null);
     }, (t) => t.one_cikan);
     return [];
   },
   sss(root, c) {
-    head(root, c.sss);
-    fillList(root, c.sss.liste, (el, x) => { setText(role(el, "o-soru"), x.soru); setText(role(el, "o-cevap"), x.cevap); });
+    head(root, c.sss, "sss");
+    fillList(root, c.sss.liste, (el, x, i) => { setText(role(el, "o-soru"), x.soru, `sss.liste.${i}.soru`); setText(role(el, "o-cevap"), x.cevap, `sss.liste.${i}.cevap`); });
     return [];
   },
   yorumlar(root, c) {
-    head(root, c.yorumlar);
-    fillList(root, c.yorumlar.liste, (el, x) => {
-      setText(role(el, "o-alinti"), x.alinti);
-      setText(role(el, "o-ad"), x.ad);
-      setText(role(el, "o-unvan"), x.unvan);
+    head(root, c.yorumlar, "yorumlar");
+    fillList(root, c.yorumlar.liste, (el, x, i) => {
+      setText(role(el, "o-alinti"), x.alinti, `yorumlar.liste.${i}.alinti`);
+      setText(role(el, "o-ad"), x.ad, `yorumlar.liste.${i}.ad`);
+      setText(role(el, "o-unvan"), x.unvan, `yorumlar.liste.${i}.unvan`);
       setImage(role(el, "o-gorsel"), x.gorsel, x.ad);
     });
     return [];
   },
   ekip(root, c) {
-    head(root, c.ekip);
-    fillList(root, c.ekip.liste, (el, x) => {
-      setText(role(el, "o-ad"), x.ad);
-      setText(role(el, "o-unvan"), x.unvan);
-      setText(role(el, "o-metin"), x.metin);
+    head(root, c.ekip, "ekip");
+    fillList(root, c.ekip.liste, (el, x, i) => {
+      setText(role(el, "o-ad"), x.ad, `ekip.liste.${i}.ad`);
+      setText(role(el, "o-unvan"), x.unvan, `ekip.liste.${i}.unvan`);
+      setText(role(el, "o-metin"), x.metin, `ekip.liste.${i}.metin`);
       setImage(role(el, "o-gorsel"), x.gorsel, x.ad);
     });
     return [];
   },
   galeri(root, c) {
-    head(root, c.galeri);
-    fillList(root, c.galeri.liste, (el, x) => { setImage(role(el, "o-gorsel"), x.gorsel, x.aciklama); setText(role(el, "o-aciklama"), x.aciklama); });
+    head(root, c.galeri, "galeri");
+    fillList(root, c.galeri.liste, (el, x, i) => { setImage(role(el, "o-gorsel"), x.gorsel, x.aciklama); setText(role(el, "o-aciklama"), x.aciklama, `galeri.liste.${i}.aciklama`); });
     setImage(role(root, "gorsel") || role(root, "gorsel-bg"), "", "");
     return [];
   },
   alt(root, c) {
     const a = c.alt;
-    setText(role(root, "logo"), c.marka);
+    setText(role(root, "logo"), c.marka, "marka");
     const iletisim = [a.adres, a.saatler, a.eposta].filter(Boolean);
     const metin = role(root, "metin");
     const sorun = [];
@@ -313,31 +366,32 @@ const FILL = {
       else {
         const t = tpl.cloneNode(true);
         tpl.remove();
-        a.baglantilar.forEach((l) => {
+        a.baglantilar.forEach((l, i) => {
           const e = t.cloneNode(true);
           const link = e.tagName === "A" ? e : $(e, "a");
           link.setAttribute("href", l.adres);
-          setText(link, l.etiket);
+          setText(link, l.etiket, `alt.baglantilar.${i}.etiket`);
           grp.append(e);
         });
       }
     } else if (a.baglantilar.length) sorun.push("bağlantılar için yer yok");
-    setText(role(root, "telif"), a.metin);
+    setText(role(root, "telif"), a.metin, "alt.metin");
     return sorun;
   },
 };
-function head(root, s) {
-  setHeading(role(root, "baslik"), s.baslik || "", "");
-  setText(role(root, "metin"), s.metin);
+function head(root, s, sec) {
+  setHeading(role(root, "baslik"), s.baslik || "", "", `${sec}.baslik`);
+  setText(role(root, "metin"), s.metin, `${sec}.metin`);
 }
-function liste(root, s, opts, titleRole) {
-  head(root, s);
+function liste(root, s, opts, titleRole, sec) {
+  head(root, s, sec);
   const sorun = [];
   fillList(root, s.liste, (el, x, i) => {
-    setText(role(el, titleRole), x.baslik);
-    setText(role(el, "o-metin"), x.metin);
+    setText(role(el, titleRole), x.baslik, `${sec}.liste.${i}.baslik`);
+    setText(role(el, "o-metin"), x.metin, `${sec}.liste.${i}.metin`);
+    // numara yalnızca gerçek bir sıra olan adımlarda yazılır; özelliklerde 01/02/03 süs olur, yuva kaldırılır
     const num = role(el, "o-numara");
-    if (num) setText(num, String(i + 1).padStart(2, "0"));
+    if (num) { if (sec === "adimlar") setText(num, String(i + 1).padStart(2, "0")); else num.remove(); }
     iconFor(el, i, { ...opts, ikonlar: opts.ikonlar });
     const g = role(el, "o-gorsel");
     if (g) g.remove();
@@ -392,10 +446,16 @@ function buda(root) {
  * @param {Element} root    bileşen kökü (yerinde değiştirilir)
  * @param {string} bolum    bölüm anahtarı
  * @param {object} c        doğrulanmış içerik
- * @param {object} opts     { ikon: "kaldir" | "numara" | "anlamli", ikonlar: [svg...] }
+ * @param {object} opts     { ikon: "kaldir" | "numara" | "anlamli", ikonlar: [svg...], duzenle: önizlemede düzeltme için data-alan yaz }
  */
 export function doldur(root, bolum, c, opts = {}) {
-  const sorunlar = (FILL[bolum] ? FILL[bolum](root, c, opts) : ["bilinmeyen bölüm"]) || [];
+  ALAN = Boolean(opts.duzenle);
+  let sorunlar;
+  try {
+    sorunlar = (FILL[bolum] ? FILL[bolum](root, c, opts) : ["bilinmeyen bölüm"]) || [];
+  } finally {
+    ALAN = false;
+  }
   buda(root);
   // temizlik: işaret öznitelikleri. Biçim için gereken roller data-r olarak kalır (tasarım yönü bunlara uygulanır)
   for (const e of [root, ...$$(root, "*")]) {
@@ -405,6 +465,7 @@ export function doldur(root, bolum, c, opts = {}) {
     e.removeAttribute("data-one-cikan");
     e.removeAttribute("data-arka-gorsel");
   }
+  if (opts.duzenle) alanDuzelt(root, c);
   if (TOKEN.test(root.textContent)) sorunlar.push("doldurulmamış metin kaldı");
   return { ok: sorunlar.length === 0, sorunlar };
 }
