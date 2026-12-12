@@ -2,6 +2,7 @@
 // Her bileşen kontak sayfasında (node test/kontak.mjs) aynı örnek içerikle doldurulup tek tek incelendi.
 // Anahtar: "kütüphane:kaynak yolu" (bileşen kimlikleri havuz yeniden üretilince değişebilir, yol değişmez).
 export const RED = new Map(Object.entries({
+  "Oxbow UI:src/components/oxbow/marketing/stats/03.astro": "sağdaki görsel sütunu budanınca rakamlar sayfanın yarısına sıkışıyor",
   "Mamba UI:src/app/components/feature/feature4": "öğe başlıkları ortada dev boyutta, açıklamalar solda; hizası dağınık",
   "Wicked Blocks:public/tailwindBrightSections/headers-left/header-2.html": "görsel ve düğme alt kenarda kesiliyor",
   "Wicked Blocks:public/tailwindBrightSections/headers-left/header-12.html": "görsel dar bir şeride sıkışıyor, başlık üst kenara yapışık",

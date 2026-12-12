@@ -108,6 +108,10 @@ for (const h of ham) {
   temizle(el);
   const oz = isaretle(el, bolum);
   if (!oz) { (red[h.kutuphane] ||= []).push(`${h.kaynak}: yuva bulunamadı`); continue; }
+  // Görsel alanı olmayan bölümlerde fotoğrafa dayanan yerleşimler ve yuvası olmayan büyük görseller hiçbir içerikte
+  // iyi durmaz (görsel budanınca boşluk kalır); havuza alınmaz
+  if (oz.gizliGorsel) { (red[h.kutuphane] ||= []).push(`${h.kaynak}: yuvası olmayan büyük görsel, budanınca yerleşim boş kalır`); continue; }
+  if (oz.gorsel && bolum !== "giris" && bolum !== "cagri") { (red[h.kutuphane] ||= []).push(`${h.kaynak}: bu bölümde fotoğraf alanı yok`); continue; }
   metinleriSil(el);
   const html = el.outerHTML;
   const destek = sina(html, bolum);

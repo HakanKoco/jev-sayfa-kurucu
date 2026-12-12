@@ -1,6 +1,6 @@
 # Jev Sayfa Kurucu
 
-Sitenin içeriğini formda yazarsın. Jev önce işin karakterine uyan bir **tasarım yönü** seçer, sonra altı açık kaynak kütüphaneden gelen **220 hazır bileşen** arasından her bölüme uyanı seçer. Üç farklı yönde üç aday sayfa kurulur; Jev bir tasarım yönetmeni gibi bunlardan birini önerir. Ana sayfa tek bir HTML dosyası olarak indirilir.
+Sitenin içeriğini formda yazarsın. Jev önce işin karakterine uyan bir **tasarım yönü** seçer, sonra altı açık kaynak kütüphaneden gelen **200 hazır bileşen** arasından her bölüme uyanı seçer. Üç farklı yönde üç aday sayfa kurulur; Jev bir tasarım yönetmeni gibi bunlardan birini önerir. Ana sayfa tek bir HTML dosyası olarak indirilir.
 
 Amaç, yapay zekâ ile üretilmiş sitelerin hepsinin birbirine benzemesine (aynı yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası) karşı, tutarlı bir sanat yönüyle tek elden çıkmış gibi duran sayfalar kurmak.
 
@@ -18,14 +18,14 @@ Amaç, yapay zekâ ile üretilmiş sitelerin hepsinin birbirine benzemesine (ayn
 | Bölüm | Bileşen | Bölüm | Bileşen |
 |---|---|---|---|
 | Üst menü | 15 | Fiyatlar | 8 |
-| Giriş | 34 | Sık sorulanlar | 13 |
-| Özellikler | 45 | Çağrı | 22 |
+| Giriş | 30 | Sık sorulanlar | 13 |
+| Özellikler | 34 | Çağrı | 20 |
 | Adımlar | 11 | Yorumlar | 13 |
-| Rakamlar | 10 | Ekip | 17 |
-| Galeri | 6 | Alt bilgi | 26 |
+| Rakamlar | 8 | Ekip | 17 |
+| Galeri | 5 | Alt bilgi | 26 |
 | Grafik | 3 tür (Charts.css) | | |
 
-Kütüphaneler: HyperUI, Meraki UI, Oxbow UI, Tailblocks, Wicked Blocks, Mamba UI; hepsi MIT lisanslı. 436 ham bölümden 220'si kalite kapısını ve elle incelemeyi geçti.
+Kütüphaneler: HyperUI, Meraki UI, Oxbow UI, Tailblocks, Wicked Blocks, Mamba UI; hepsi MIT lisanslı. 436 ham bölümden 200'ü kalite kapısını ve elle incelemeyi geçti. Görsel alanı olmayan bölümlerde fotoğrafa dayanan yerleşimler ve budanınca boşluk bırakan büyük görselli bileşenler havuza alınmadı.
 
 ### Tasarım yönleri
 

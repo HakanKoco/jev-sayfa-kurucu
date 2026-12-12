@@ -168,6 +168,9 @@ function dugmeCss(y) {
     `[data-r="dugme2"]{${temel}${bicim[d.ikincil]}}` +
     `[data-r="o-dugme"]{${temel}${bicim[kartIkincil]}${kart}}` +
     `[data-vurgulu] [data-r="o-dugme"]{${bicim[d.birincil]}}` +
+    // renkli bant (bileşenin zemini marka rengi): birincil düğme zemin renginde, vurgu metin renginde
+    `[data-renkli] [data-r="dugme1"]{background:var(--y-zemin);color:var(--y-marka);border-color:var(--y-zemin)}` +
+    `[data-renkli] [data-r="dugme2"]{background:transparent;color:inherit;border-color:currentColor;text-decoration:none}[data-renkli] [data-r="vurgu"]{color:inherit}` +
     `[data-r="dugme1"]:hover,[data-vurgulu] [data-r="o-dugme"]:hover{filter:brightness(1.08)}[data-r="dugme2"]:hover,[data-r="o-dugme"]:hover{opacity:.8}` +
     `[data-r="dugme1"]:focus-visible,[data-r="dugme2"]:focus-visible,[data-r="o-dugme"]:focus-visible,[data-r="menu-oge"]:focus-visible{outline:2px solid var(--y-marka);outline-offset:3px}`;
 }

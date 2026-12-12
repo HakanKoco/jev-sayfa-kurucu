@@ -75,6 +75,9 @@ export function uygun(c, sec, content, s) {
   if (sec === "giris" && gorselVar && !o.gorsel) return "verilen fotoğrafı gösteremiyor";
   if (!d.gorselsiz && !gorselVar && (sec === "giris" || sec === "cagri")) return "fotoğraf gerekiyor";
   if (LISTELI.includes(sec) && content[sec]?.baslik && o.baslikYuva === false) return "bölüm başlığı için yer yok";
+  // Bu bölümlerde ana görsel alanı yok: "yanında fotoğraf" diye tarif edilen bileşen fotoğrafsız kalır, Jev'e de olmayan bir şey anlatılmış olur
+  if (o.gorsel && sec !== "giris" && sec !== "cagri") return "bu bölümde fotoğraf alanı yok";
+  if (o.gizliGorsel) return "budanacak büyük bir görseli var; yerleşimde boşluk kalır";
   if (LISTELI.includes(sec)) {
     const n = sayiOf(s, sec);
     const min = Math.min(...d.sayilar);

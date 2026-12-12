@@ -94,6 +94,9 @@ export async function renderSection(base, section, secim, content, yon) {
   doc.body.innerHTML = await loadTemplate(base, comp.file);
   const root = doc.body.firstElementChild;
   const r = doldur(root, section, content, { ikon: YONLER[yon]?.ikon || "kaldir" });
+  // Bileşenin kendi zemini marka rengindeyse (renkli bant) düğmeler ters renkle çizilir; yoksa kırmızı zeminde kırmızı düğme kalır
+  const renkli = /(?:^|\s)bg-(?:amber|blue|emerald|indigo|teal|violet)-[4-9]00(?=\s|$)/;
+  for (const e of [root, ...root.children]) if (renkli.test(e.getAttribute("class") || "")) { e.setAttribute("data-renkli", ""); break; }
   return { html: `<!-- ${section}: ${comp.kutuphane}, ${comp.kaynak} (MIT) -->\n${root.outerHTML}`, ok: r.ok, sorunlar: r.sorunlar };
 }
 

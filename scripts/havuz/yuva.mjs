@@ -214,6 +214,13 @@ function gorselBoyu(i) {
   if (w && w < 120) return 0;
   return p;
 }
+/** Yerleşimde yer kaplayan görsel mi? Yuvarlak da olsa sabit büyük ölçülü ya da kesirli genişlikli görseller büyüktür. */
+function buyukGorsel(i) {
+  const c = cls(i);
+  if (/(?:^|\s)(?:[a-z]+:)?(?:w|h|size)-(?:\[(?:[1-9]\d+)rem\]|[4-9]\d|\d{3})(?=\s|$)/.test(c)) return true;
+  if (/(?:^|\s)(?:[a-z]+:)?w-\d\/\d(?=\s|$)/.test(c)) return true;
+  return gorselBoyu(i) >= 3;
+}
 function imageRole(root, liste) {
   const im = [...root.querySelectorAll("img, [data-arka-gorsel]")].filter((i) => outside(i, liste) && !i.hasAttribute("data-y"));
   if (!im.length) return null;
@@ -364,6 +371,8 @@ export function ozellikler(root, bolum) {
     baslikYuva: Boolean(h),
     // öğe dışına taşan konumlu işaret (zaman çizelgesi numarası): öğeler tek sırada durmalı
     tekSira: Boolean(oge && [...oge.querySelectorAll("*")].some((e) => /(^|\s)((sm|md|lg):)?-top-\d/.test(cls(e)))),
+    // yuvası olmayan büyük görsel: doldururken budanır ve yerleşimde boşluk bırakır (avatar ve logolar sayılmaz)
+    gizliGorsel: [...root.querySelectorAll("img")].some((i) => !i.hasAttribute("data-y") && buyukGorsel(i)),
     ...gorunus(root, bolum, { h, liste, oge, c }),
   };
 }
