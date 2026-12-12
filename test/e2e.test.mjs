@@ -124,6 +124,18 @@ try {
   assert.equal(await p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.getElementById("sss"))), false);
   console.log("  ✓ bölüm kaldırma");
 
+  // Marka rengi: kutu işaretsizken rengi yön belirler, işaretlenince formdaki renk kullanılır
+  const markaRengi = () => p.evaluate(() => getComputedStyle(document.querySelector("#frame").contentDocument.body).getPropertyValue("--y-marka").trim());
+  const formRengi = await p.evaluate(() => document.querySelector('input[type="color"]')?.value);
+  assert.notEqual(await markaRengi(), formRengi, "kutu işaretsizken formdaki renk kullanılmamalı");
+  await p.click("#t-icerik");
+  await rebuilt(p, async () => { await p.getByLabel("Kendi marka rengimi kullan").check(); await p.click("#build"); });
+  assert.equal(await markaRengi(), formRengi, "kutu işaretliyken formdaki renk kullanılmalı");
+  await p.click("#t-icerik"); // kurunca aday sayfalar sekmesine geçilir
+  await rebuilt(p, async () => { await p.getByLabel("Kendi marka rengimi kullan").uncheck(); await p.click("#build"); });
+  await p.click("#t-secim");
+  console.log("  ✓ marka rengi kutusu");
+
   // Aday sayfalar arasında geçiş ve tasarım yönünü elle değiştirme
   const yonOf = () => p.evaluate(() => document.querySelector("#frame").contentDocument.body.dataset.yon);
   const y0 = await yonOf();

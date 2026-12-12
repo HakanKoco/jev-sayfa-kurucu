@@ -46,7 +46,7 @@ Dört örnek içerik var (kahveci, fatura uygulaması, kamp kiralama, Güven Kat
 
 ## Nasıl çalışır?
 
-1. **İçerik** (`public/shared/content.js`): Form; marka, giriş, özellikler, adımlar, rakamlar, grafik, galeri, yorumlar, ekip, fiyatlar, sık sorulanlar, çağrı ve alt bilgi. Doldurulmayan isteğe bağlı bölümler sayfaya girmez. Marka rengi isteğe bağlıdır; verilmezse yönün kendi rengi kullanılır.
+1. **İçerik** (`public/shared/content.js`): Form; marka, giriş, özellikler, adımlar, rakamlar, grafik, galeri, yorumlar, ekip, fiyatlar, sık sorulanlar, çağrı ve alt bilgi. Doldurulmayan isteğe bağlı bölümler sayfaya girmez. Marka rengi isteğe bağlıdır: "Kendi marka rengimi kullan" kutusu işaretli değilse her aday sayfa kendi yönünün rengini kullanır.
 2. **Yön** (`api/compose.js`, 1. istek): Jev'e 8 seçenekli bir `choice` sorusu gider. Olasılığı en yüksek üç yön, üç aday sayfanın yönü olur.
 3. **Eleme ve kısa liste** (`public/shared/secim.js`): Kod her bölüm için havuzu eler (fotoğraf verdiysen fotoğraf gösteremeyenler, öğe sayın için sınanmamış olanlar, başlığına yer olmayanlar, 4'ten fazla adımı tek sırada gösteremeyen zaman çizelgeleri) ve kalanları yönün tercihlerine göre puanlar. Farklı yerleşimler öne alınarak en fazla 5 aday kalır.
 4. **Bölüm seçimi** (2. istek): Üç yönün bütün bölümleri tek istekte Jev'e sorulur. Jev'in güveni %40'ın altındaysa kural puanı en yüksek aday kullanılır ve arayüzde "Kurala göre" yazar.

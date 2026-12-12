@@ -310,7 +310,8 @@ function usePreset(key) {
 function readContent() {
   $("formErr").replaceChildren();
   try {
-    return validateContent(state.draft);
+    // Formda kutu ne gösteriyorsa o olur: işaretli değilse (ya da örnekte hiç yoksa) rengi tasarım yönü belirler
+    return validateContent({ ...state.draft, renkOzel: state.draft.renkOzel === true });
   } catch (e) {
     if (!(e instanceof ContentError)) throw e;
     $("formErr").replaceChildren(h("div", { class: "notice err" }, e.message.replace(/"giris\.baslik" alanı/, "Giriş bölümündeki ana başlık").replace(/"marka" alanı/, "Site adı")));
