@@ -145,6 +145,8 @@ try {
   const hedefYon = (await p.$$eval("#yonSec option", (o) => o.map((x) => x.value))).find((v) => v !== y0);
   await rebuilt(p, () => p.selectOption("#yonSec", hedefYon));
   assert.equal(await yonOf(), hedefYon);
+  assert.match(await p.textContent("#who"), /yönü sen değiştirdin/);
+  assert.match(await p.textContent('#picks .aday[aria-checked="true"]'), /yönü sen değiştirdin/);
   assert.match(await p.textContent("#picks"), /Yön değişince kurala göre|Tek uygun aday/);
   console.log("  ✓ aday sayfa ve tasarım yönü değiştirme");
 

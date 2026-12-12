@@ -357,14 +357,15 @@ function howText(p) {
 function sayfaKarti(sf, i) {
   const y = YONLER[sf.yon];
   const el = state.elestirmen;
-  const onerilen = el && el.secim === i;
-  const p = el?.olasiliklar?.[String.fromCharCode(97 + i)];
+  const onerilen = el && el.secim === i && !sf.elle;
+  // yönü elle değişen sayfanın eleştirmen olasılığı artık o sayfaya ait değil
+  const p = sf.elle ? null : el?.olasiliklar?.[String.fromCharCode(97 + i)];
   return h("button", { type: "button", class: "aday", role: "radio", "aria-checked": String(i === state.aktif), onclick: () => sayfaSec(i) },
     h("span", { class: "aday-harf", "aria-hidden": "true" }, harf(i)),
     h("span", { class: "aday-govde" },
       h("b", {}, y.ad, onerilen ? h("span", { class: "rozet" }, el.kaynak === "jev" ? `${who()} önerisi` : "Önerilen") : null),
       h("small", {}, `${y.font.baslik} ve ${y.font.govde}`),
-      h("small", {}, `Özgünlük ${sf.ozgunluk.puan}/100${p != null ? `, eleştirmen ${pct(p)}` : ""}`)),
+      h("small", {}, `Özgünlük ${sf.ozgunluk.puan}/100${p != null ? `, eleştirmen ${pct(p)}` : sf.elle ? ", yönü sen değiştirdin" : ""}`)),
   );
 }
 
@@ -426,6 +427,7 @@ async function yonDegistir(yon) {
   const L = Object.fromEntries(secs.map((sec) => [sec, kisaListe(sec, yon, state.content, s)]).filter(([, l]) => l.adaylar.length));
   const sf = sayfaKur(0, yon, state.content, s, [L], {});
   Object.values(sf.picks).forEach((p) => { if (p.kaynak === "kural") p.kaynak = "kural-yon"; });
+  sf.elle = true; // yönü kullanıcı değiştirdi: artık Jev'in önerdiği sayfa değil
   state.sayfalar[state.aktif] = sf;
   renderPicks();
   await preview();
@@ -455,7 +457,8 @@ function renderPicks() {
     h("ol", { class: "cat" }, Object.entries(sf.picks).map(([sec, p]) => pickItem(sec, p))),
   ].filter(Boolean));
   const el = state.elestirmen;
-  $("who").textContent = `${harf(state.aktif)} sayfası, ${y.ad}${el?.secim === state.aktif ? ` (${el.kaynak === "jev" ? who() : "kural"} önerisi)` : ""}`;
+  const not = sf.elle ? " (yönü sen değiştirdin)" : el?.secim === state.aktif ? ` (${el.kaynak === "jev" ? who() : "kural"} önerisi)` : "";
+  $("who").textContent = `${harf(state.aktif)} sayfası, ${y.ad}${not}`;
 }
 
 // ---------------------------------------------------------------- önizleme
