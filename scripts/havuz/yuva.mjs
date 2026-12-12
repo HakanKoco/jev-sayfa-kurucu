@@ -364,7 +364,45 @@ export function ozellikler(root, bolum) {
     baslikYuva: Boolean(h),
     // öğe dışına taşan konumlu işaret (zaman çizelgesi numarası): öğeler tek sırada durmalı
     tekSira: Boolean(oge && [...oge.querySelectorAll("*")].some((e) => /(^|\s)((sm|md|lg):)?-top-\d/.test(cls(e)))),
+    ...gorunus(root, bolum, { h, liste, oge, c }),
   };
+}
+
+/**
+ * Jev'in adayları birbirinden ayırabilmesi için görünüşe dair ek özellikler: başlık boyu, içerik genişliği,
+ * çizgi ve gölge kullanımı, ekranı doldurma; üst menüde menünün yeri, alt bilgide dizilişi.
+ */
+function gorunus(root, bolum, { h, liste, oge, c }) {
+  const boy = (e) => (e ? Math.max(0, ...[...cls(e).matchAll(/(?:^|\s)(?:[a-z0-9]+:)?text-(\d)xl\b/g)].map((m) => +m[1])) : 0);
+  // içeriği taşıyan kabın en yakın max-w sınıfı
+  const hedef = liste || h || marked(root, "menu") || marked(root, "baglantilar") || root;
+  let maxW = "";
+  for (let e = hedef; e && !maxW; e = e === root ? null : e.parentElement) {
+    const m = cls(e).match(/(?:^|\s)max-w-(xl|2xl|3xl|4xl|5xl|6xl|7xl|screen-[a-z0-9]+|prose|container)\b/);
+    if (m) maxW = m[1];
+  }
+  const genislik = /^(xl|2xl|3xl|prose)$/.test(maxW) ? "dar" : /^(4xl|5xl)$/.test(maxW) ? "orta" : "genis";
+  const tekKenar = /(?:^|\s)(?:[a-z]+:)?(border-[tblrxy]|divide-[xy])(?:-\d)?(?=\s|$)/;
+  const cizgi = Boolean((liste && tekKenar.test(cls(liste))) || (oge && tekKenar.test(cls(oge))) || /(?:^|\s)border-[tb](?=\s|$)/.test(cls(root)));
+  const golge = Boolean(oge && /(?:^|\s)shadow(?:-(?!none)\w+)?(?=\s|$)/.test(cls(oge)));
+  const tamEkran = /(?:^|\s)(?:[a-z]+:)?(min-h-screen|h-screen|min-h-\[\d+(?:vh|svh|dvh)\])(?=\s|$)/.test(c);
+  const o = { baslikBoyu: boy(h), genislik, cizgi, golge, tamEkran };
+  if (bolum === "ust") {
+    const menu = marked(root, "menu");
+    const logo = marked(root, "logo");
+    const kap = (e, re) => e && (re.test(cls(e)) || re.test(cls(e.parentElement || e)));
+    o.menuYeri = logo && menu && onceGelir(logo, menu) ? "logo-orta" : kap(menu, /(?:^|\s)(?:[a-z]+:)?(justify-center|mx-auto|left-1\/2)(?=\s|$)/) ? "orta" : kap(menu, /(?:^|\s)(?:[a-z]+:)?(ml-auto|justify-end)(?=\s|$)/) ? "sag" : "yan";
+    o.serit = /(?:^|\s)border-b(?=\s|$)/.test(c) ? "cizgi" : /(?:^|\s)shadow(?:-\w+)?(?=\s|$)/.test(cls(root)) ? "golge" : "";
+  }
+  if (bolum === "alt") {
+    const bag = marked(root, "baglantilar");
+    o.logo = Boolean(marked(root, "logo"));
+    o.aciklama = Boolean(marked(root, "metin"));
+    o.dizilis = bag && /(?:^|\s)(?:[a-z]+:)?(flex-col|space-y-\d+|grid)(?=\s|$)/.test(cls(bag)) && !/(?:^|\s)(?:sm|md|lg):flex-row(?=\s|$)/.test(cls(bag)) ? "alt-alta" : "yan-yana";
+    const ortali = bag && (/(?:^|\s)justify-center(?=\s|$)/.test(cls(bag)) || bag.closest(".text-center"));
+    o.yerlesim = ortali ? "orta" : /(?:^|\s)(?:[a-z]+:)?justify-between(?=\s|$)/.test(c) ? "iki-yan" : "sol";
+  }
+  return o;
 }
 
 /** Özgün metinleri siler: işaretli roller ⟦rol⟧, geri kalan her metin ⟦x⟧ olur. */

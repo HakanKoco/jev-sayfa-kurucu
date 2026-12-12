@@ -23,22 +23,37 @@ export function tarif(c) {
   if (c.bolum === "grafik") return c.ad;
   const o = c.oz;
   const p = [];
-  if (c.bolum === "ust") p.push(o.dugme ? "logo, menü ve düğme" : "logo ve menü");
-  else if (c.bolum === "alt") p.push(o.koyu ? "koyu zeminli alt bilgi" : "açık zeminli alt bilgi");
-  else {
+  const boy = o.baslikBoyu >= 6 ? "çok büyük başlık" : o.baslikBoyu === 5 ? "büyük başlık" : "";
+  if (c.bolum === "ust") {
+    p.push(o.dugme ? "logo, menü ve düğme" : "logo ve menü");
+    p.push({ "logo-orta": "menü solda, logo ortada", orta: "menü ortada", sag: "menü sağa yaslı", yan: "menü logonun hemen yanında" }[o.menuYeri] || "");
+    p.push({ cizgi: "altında ince çizgi", golge: "hafif gölgeli şerit" }[o.serit] || "");
+    if (o.koyu) p.push("koyu zemin");
+  } else if (c.bolum === "alt") {
+    p.push(o.koyu ? "koyu zeminli alt bilgi" : "açık zeminli alt bilgi");
+    p.push({ orta: "her şey ortalanmış", "iki-yan": "iki yana yaslı", sol: "sola yaslı" }[o.yerlesim] || "");
+    p.push(o.dizilis === "alt-alta" ? "bağlantılar alt alta" : "bağlantılar yan yana");
+    if (o.logo) p.push("logolu");
+    if (o.aciklama) p.push("kısa açıklama yeri");
+    if (o.cizgi) p.push("üstünde ince çizgi");
+  } else {
     p.push(o.hiza === "orta" ? "ortalanmış başlık" : "sola hizalı başlık");
+    if (boy) p.push(boy);
+    if (o.tamEkran) p.push("ekranı dolduran");
     if (o.bolunmus) p.push("başlık bir yanda, içerik öbür yanda");
     if (o.arkaGorsel) p.push("arka planı kaplayan fotoğraf");
     else if (o.gorsel) p.push("yanında fotoğraf");
     if (LISTELI.includes(c.bolum)) {
       p.push(o.sutun > 1 ? `${o.sutun} sütunlu ızgara` : "alt alta liste");
-      p.push(o.kart ? "öğeler kart içinde" : "kartsız, açık öğeler");
+      p.push(o.kart ? (o.golge ? "öğeler gölgeli kartlarda" : "öğeler kart içinde") : "kartsız, açık öğeler");
+      if (o.cizgi && !o.kart) p.push("öğeler ince çizgilerle ayrılmış");
       if (o.numara) p.push("numaralı");
       if (o.oneCikan) p.push("öne çıkan paket ayrı biçimde");
-    }
+    } else if (o.dugme) p.push(o.dugme > 1 ? "iki düğme" : "tek düğme");
+    if (o.genislik === "dar") p.push("dar metin sütunu");
     if (o.koyu) p.push("koyu zemin");
   }
-  return p.join("; ");
+  return p.filter(Boolean).join("; ");
 }
 export const yerlesimImzasi = (c) => (c.bolum === "grafik" ? "grafik" : `${c.oz.hiza}|${c.oz.kart ? "kart" : "acik"}|${c.oz.sutun > 1 ? "izgara" : "tek"}|${c.oz.bolunmus ? "bol" : "-"}`);
 const kartIzgara = (c) => c.oz && c.oz.kart && c.oz.sutun >= 3 && c.oz.hiza === "orta";
@@ -112,11 +127,14 @@ export function kisaListe(sec, yonAd, content, s, k = 5) {
     else elenen.push({ id: c.id, neden: u });
   }
   uygunlar.sort((a, b) => b.p - a.p || a.c.id.localeCompare(b.c.id));
-  // çeşitlilik: önce her yerleşim imzasından en iyisi, sonra kalanlar
+  // çeşitlilik: önce her yerleşim imzasından en iyisi, sonra kalanlar. Jev'e aynı tarifle iki aday gitmez:
+  // aynı cümleler arasında seçim yapılamaz, güven düşer ve seçim kurala kalır.
   const secilen = [];
   const imzalar = new Set();
-  for (const x of uygunlar) if (secilen.length < k && !imzalar.has(yerlesimImzasi(x.c))) { secilen.push(x); imzalar.add(yerlesimImzasi(x.c)); }
-  for (const x of uygunlar) if (secilen.length < k && !secilen.includes(x)) secilen.push(x);
+  const tarifler = new Set();
+  const ekle = (x) => { secilen.push(x); tarifler.add(tarif(x.c)); };
+  for (const x of uygunlar) if (secilen.length < k && !imzalar.has(yerlesimImzasi(x.c)) && !tarifler.has(tarif(x.c))) { ekle(x); imzalar.add(yerlesimImzasi(x.c)); }
+  for (const x of uygunlar) if (secilen.length < k && !secilen.includes(x) && !tarifler.has(tarif(x.c))) ekle(x);
   return { adaylar: secilen.map((x) => ({ id: x.c.id, puan: x.p })), toplam: havuz.length, uygun: uygunlar.length, elenen };
 }
 
