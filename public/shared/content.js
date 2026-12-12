@@ -82,8 +82,14 @@ export function validateContent(raw) {
     const g = raw.grafik;
     if (!g || typeof g !== "object") return null;
     const veriler = arr(g.veriler, 12)
-      .map((x) => (x && str(x.etiket, 40) && Number.isFinite(parseNum(x.deger)) ? { etiket: str(x.etiket, 40), deger: parseNum(x.deger) } : null))
-      .filter(Boolean);
+      .filter((x) => x && (str(x.etiket, 40) || String(x.deger ?? "").trim())) // tamamen boş satırlar atlanır
+      .map((x) => {
+        const etiket = str(x.etiket, 40);
+        const deger = parseNum(x.deger);
+        if (!etiket) throw new ContentError("Grafikteki her değerin bir etiketi olmalı.");
+        if (!Number.isFinite(deger)) throw new ContentError(`Grafikte "${etiket}" için değer sayı olmalı (ör. 120, 1.250 ya da 12,5).`);
+        return { etiket, deger };
+      });
     if (veriler.length < 2) return null;
     if (veriler.some((x) => x.deger < 0)) throw new ContentError("Grafik değerleri negatif olamaz.");
     return { baslik: str(g.baslik, LIMITS.title), metin: str(g.metin, 300), birim: str(g.birim, 12), veriler };

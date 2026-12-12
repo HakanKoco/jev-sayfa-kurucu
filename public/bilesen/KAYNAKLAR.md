@@ -1,6 +1,6 @@
 # Bileşen kaynakları
 
-Bu klasördeki bileşenler aşağıdaki açık kaynak kütüphanelerden kopyalandı. İşaretlemeler değiştirilmedi; yalnızca koyu tema sınıfları, Alpine.js öznitelikleri ve betikler çıkarıldı.
+Bu klasördeki bileşenler aşağıdaki açık kaynak kütüphanelerden kopyalandı. İşaretlemeler değiştirilmedi; yalnızca koyu tema sınıfları, Alpine.js öznitelikleri ve betikler çıkarıldı; "w-screen" sınıfı "w-full" yapıldı (kaydırma çubuğu olan tarayıcılarda yatay taşmayı önlemek için).
 
 - HyperUI (MIT, Copyright (c) Mark Mead), commit 01d8d6d95a86c2a854d1cec2818bdfd5890b2380: 25 bileşen
 - Meraki UI (MIT, Copyright (c) 2021 Khatab Wedaa), commit fe0472efe93f6cd275424ecbdfa7f6cb8da6f908: 7 bileşen

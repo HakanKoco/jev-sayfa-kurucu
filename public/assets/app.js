@@ -32,13 +32,13 @@ const LINKS = (k, label, item, max) => ({ k, label, type: "list", item, max, fie
 
 const FORM = [
   { key: "marka", title: "Marka ve menü", fixed: true, root: true, fields: [
-    T("marka", "Site adı", { req: true, ph: "Köşe Kahve" }),
+    T("marka", "Site adı", { req: true, ph: "Örn. Köşe Kahve" }),
     { k: "renk", label: "Ana renk", type: "color", hint: "Düğmeler, vurgular ve grafikler bu renkte olur." },
     LINKS("menu", "Menü bağlantıları", "Bağlantı", 7),
     L("dugme", "Menüdeki düğme", { opt: true }),
   ] },
   { key: "giris", title: "Giriş", fixed: true, fields: [
-    T("baslik", "Ana başlık", { req: true, ph: "Mahallenin kahvesi" }),
+    T("baslik", "Ana başlık", { req: true, ph: "Örn. Mahallenin kahvesi" }),
     T("vurgu", "Başlıkta vurgulanacak kısım", { opt: true, hint: "Başlıkta aynen geçmeli; bazı bileşenler bu kısmı renkli gösterir." }),
     A("metin", "Açıklama", { opt: true }),
     L("birincil", "Ana düğme", { opt: true }),
@@ -60,14 +60,14 @@ const FORM = [
   ] },
   { key: "grafik", title: "Grafik", fields: [
     T("baslik", "Grafik başlığı", { opt: true }), A("metin", "Açıklama", { opt: true, rows: 2 }),
-    T("birim", "Birim", { opt: true, ph: "adet, TL, bin" }),
+    T("birim", "Birim", { opt: true, ph: "Örn. adet, TL, bin" }),
     { k: "veriler", label: "Veriler", type: "list", item: "Değer", max: 12, compact: true, fields: [T("etiket", "Etiket", { ph: "Ocak" }), T("deger", "Değer", { ph: "120", inputmode: "decimal" })],
       hint: "Etiketler ay ya da yılsa Jev genelde alan grafiğini, uzun adlarda yatay çubukları seçer." },
   ] },
   { key: "fiyatlar", title: "Fiyatlar", fields: [
     T("baslik", "Bölüm başlığı", { opt: true }), A("metin", "Giriş metni", { opt: true, rows: 2 }),
     { k: "liste", label: "Paketler", type: "list", item: "Paket", max: 4, fields: [
-      T("ad", "Paket adı"), T("fiyat", "Fiyat", { ph: "199 TL" }), T("donem", "Dönem", { opt: true, ph: "/ay" }),
+      T("ad", "Paket adı"), T("fiyat", "Fiyat", { ph: "Örn. 199 TL" }), T("donem", "Dönem", { opt: true, ph: "Örn. /ay" }),
       A("aciklama", "Kısa açıklama", { opt: true, rows: 2 }),
       { k: "ozellikler", label: "Pakete dahil olanlar", type: "lines", hint: "Her satıra bir madde." },
       { k: "one_cikan", label: "Bu paketi öne çıkar", type: "check" },
@@ -85,7 +85,7 @@ const FORM = [
     T("gorsel", "Görsel adresi", { opt: true, ph: "https://…" }), T("gorsel_aciklama", "Görselin açıklaması", { opt: true }),
   ] },
   { key: "alt", title: "Alt bilgi", fixed: true, fields: [
-    T("metin", "Telif satırı", { opt: true, ph: "© 2026 Köşe Kahve" }),
+    T("metin", "Telif satırı", { opt: true, ph: "Boş bırakırsan: © yıl ve site adı" }),
     LINKS("baglantilar", "Bağlantılar", "Bağlantı", 10),
     T("adres", "Adres", { opt: true }), T("saatler", "Çalışma saatleri", { opt: true }), T("eposta", "E-posta", { opt: true }),
   ] },
@@ -322,7 +322,9 @@ async function loadCss() {
 const pct = (v) => `%${Math.round(v * 100)}`;
 function howText(p) {
   const who = state.provider === "gemini" ? "Yedek model (Gemini)" : "Jev";
-  if (p.kaynak === "jev") return `${who} seçti${p.guven != null ? `, güven ${pct(p.guven)}` : ""}`;
+  // Olasılıklar satırlarda gösteriliyorsa başlıkta ayrıca güven yazılmaz (ikisi farklı sayılar olabiliyor)
+  const probs = p.olasiliklar && Object.keys(p.olasiliklar).length > 1;
+  if (p.kaynak === "jev") return `${who} seçti${!probs && p.guven != null ? `, güven ${pct(p.guven)}` : ""}`;
   if (p.kaynak === "elle") return "Sen seçtin";
   if (p.kaynak === "tek") return "Tek uygun aday";
   return p.guven != null ? `Kurala göre (Jev'in güveni ${pct(p.guven)}, eşik %40)` : "Kurala göre";
@@ -409,10 +411,11 @@ function layoutFrame() {
   const W = vp.clientWidth - 32;
   const H = vp.clientHeight - 32;
   if (W <= 0 || H <= 0) return;
-  const base = state.device === "mobil" ? 390 : 1280;
+  const [base, maxH] = state.device === "mobil" ? [390, 844] : [1280, 820];
   const scale = Math.min(1, W / base);
   box.style.width = `${base}px`;
-  box.style.height = `${Math.floor(H / scale)}px`;
+  // Çerçeve gerçek bir ekran kadar yüksek olur: "h-screen" kullanan bileşenler önizlemede de gerçekteki gibi görünür
+  box.style.height = `${Math.min(maxH, Math.floor(H / scale))}px`;
   box.style.transform = `scale(${scale})`;
   box.style.left = `${16 + Math.max(0, (W - base * scale) / 2)}px`;
 }
@@ -473,7 +476,13 @@ async function build({ show = true } = {}) {
 $("build").addEventListener("click", () => build());
 $("download").addEventListener("click", download);
 $("open").addEventListener("click", openTab);
-$("preset").addEventListener("change", (e) => { usePreset(e.target.value); build({ show: false }); });
+$("preset").addEventListener("change", (e) => {
+  const bos = e.target.value === "bos";
+  usePreset(e.target.value);
+  // Boş sayfada kurulacak bir şey yok: hata göstermek yerine ilk kutuya odaklan
+  if (bos) $("form").querySelector("input")?.focus();
+  else build({ show: false });
+});
 document.querySelectorAll('input[name="device"]').forEach((i) => i.addEventListener("change", () => { state.device = i.value; layoutFrame(); }));
 $("jsonCopy").addEventListener("click", () => { $("json").value = JSON.stringify(state.draft, null, 2); $("jsonErr").replaceChildren(); });
 $("jsonApply").addEventListener("click", () => {

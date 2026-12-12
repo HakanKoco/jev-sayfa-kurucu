@@ -40,8 +40,10 @@ t("grafik: en az iki değer, negatif değer yok, zaman serisi tanınır", () => 
   const base = { marka: "A", giris: { baslik: "B" } };
   assert.equal(validateContent({ ...base, grafik: { veriler: [{ etiket: "Tek", deger: 3 }] } }).grafik, null);
   assert.throws(() => validateContent({ ...base, grafik: { veriler: [{ etiket: "a", deger: 1 }, { etiket: "b", deger: -2 }] } }), /negatif/);
-  const g = validateContent({ ...base, grafik: { veriler: [{ etiket: "x", deger: "abc" }, { etiket: "y", deger: 2 }, { etiket: "z", deger: 5 }] } }).grafik;
-  assert.equal(g.veriler.length, 2, "sayı olmayan değer atılır");
+  assert.throws(() => validateContent({ ...base, grafik: { veriler: [{ etiket: "Tavşanlar", deger: "yüz" }, { etiket: "y", deger: 2 }] } }), /"Tavşanlar" için değer sayı olmalı/);
+  assert.throws(() => validateContent({ ...base, grafik: { veriler: [{ etiket: "", deger: 3 }, { etiket: "y", deger: 2 }] } }), /etiketi olmalı/);
+  const g = validateContent({ ...base, grafik: { veriler: [{ etiket: "", deger: "" }, { etiket: "y", deger: 2 }, { etiket: "z", deger: "1.250" }] } }).grafik;
+  assert.deepEqual(g.veriler.map((v) => v.deger), [2, 1250], "boş satır atlanır, Türkçe sayı okunur");
   assert.equal(parseNum("1.200"), 1200);
   assert.equal(parseNum("1.200,5"), 1200.5);
   assert.equal(parseNum("12,5"), 12.5);

@@ -2,7 +2,8 @@
 //   HyperUI      github.com/markmead/hyperui       (Tailwind v4, düz HTML)
 //   Meraki UI    github.com/merakiuilabs/merakiui   (Tailwind, düz HTML; Alpine.js gerektirenler alınmadı)
 //   Charts.css   github.com/ChartsCSS/charts.css   (yalnızca CSS ile grafik)
-// Yalnızca açık tema alınır: "dark:" sınıfları, Alpine öznitelikleri ve <script> etiketleri çıkarılır.
+// Yalnızca açık tema alınır: "dark:" sınıfları, Alpine öznitelikleri ve <script> etiketleri çıkarılır;
+// "w-screen" sınıfı "w-full" yapılır (100vw, kaydırma çubuğu olan tarayıcılarda yatay taşmaya yol açıyor).
 // İçerik doldurma çalışma anında tarayıcıda yapılır (public/shared/render.js).
 // Kullanım: node scripts/vendor.mjs [kaynak klasörü]   (varsayılan ../vendor: hyperui/, merakiui/, charts.css/)
 import fs from "node:fs";
@@ -40,7 +41,8 @@ function clean(el) {
     }
     const cls = n.getAttribute("class");
     if (cls != null) {
-      const kept = cls.split(/\s+/).filter((c) => c && !c.startsWith("dark:") && c !== "capitalize");
+      // w-screen (100vw) dikey kaydırma çubuğu olan tarayıcılarda (Windows) sayfayı yatay taşırır: w-full yapılır.
+      const kept = cls.split(/\s+/).filter((c) => c && !c.startsWith("dark:") && c !== "capitalize").map((c) => (c === "w-screen" ? "w-full" : c));
       if (kept.length) n.setAttribute("class", kept.join(" "));
       else n.removeAttribute("class");
     }
@@ -89,5 +91,5 @@ fs.copyFileSync(path.join(src, "charts.css/dist/charts.min.css"), path.join(out,
 fs.copyFileSync(path.join(src, "charts.css/LICENSE"), path.join(out, "charts/LICENSE.txt"));
 notes.push(`- Charts.css (MIT, Copyright (c) 2020 Rami Yushuvaev), commit ${gitHead(path.join(src, "charts.css"))}: charts.min.css`);
 
-fs.writeFileSync(path.join(out, "KAYNAKLAR.md"), `# Bileşen kaynakları\n\nBu klasördeki bileşenler aşağıdaki açık kaynak kütüphanelerden kopyalandı. İşaretlemeler değiştirilmedi; yalnızca koyu tema sınıfları, Alpine.js öznitelikleri ve betikler çıkarıldı.\n\n${notes.join("\n")}\n\nYeniden üretmek için: \`npm run vendor\` ve ardından \`npm run build:css\`.\n`);
+fs.writeFileSync(path.join(out, "KAYNAKLAR.md"), `# Bileşen kaynakları\n\nBu klasördeki bileşenler aşağıdaki açık kaynak kütüphanelerden kopyalandı. İşaretlemeler değiştirilmedi; yalnızca koyu tema sınıfları, Alpine.js öznitelikleri ve betikler çıkarıldı; "w-screen" sınıfı "w-full" yapıldı (kaydırma çubuğu olan tarayıcılarda yatay taşmayı önlemek için).\n\n${notes.join("\n")}\n\nYeniden üretmek için: \`npm run vendor\` ve ardından \`npm run build:css\`.\n`);
 console.log(notes.join("\n"));

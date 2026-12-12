@@ -31,6 +31,7 @@ for (const [key, { icerik }] of Object.entries(PRESETS)) {
       assert.ok(!hit, `${key}/${c.id}: örnek metin kaldı: "${hit?.[0]}" … ${text.slice(Math.max(0, hit?.index - 60), hit?.index + 60)}`);
       assert.match(html, new RegExp(`^<!-- ${sec}: ${c.kutuphane.replace(".", "\\.")}`), `${c.id}: kaynak yorumu`);
       assert.doesNotMatch(html, /<script|\son\w+=|javascript:/i, `${c.id}: betik ya da olay özniteliği kalmamalı`);
+      assert.doesNotMatch(html, /\bw-screen\b/, `${c.id}: w-screen (100vw) kaydırma çubuklu tarayıcıda yatay taşırır`);
       // İçerikteki her başlık sayfada olmalı
       const must = {
         giris: [content.giris.baslik],

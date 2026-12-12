@@ -73,6 +73,30 @@ try {
     console.log(`  ✓ ${preset}: ${secs.length} bölüm`);
   }
 
+  // Boş sayfa: seçince hemen kurmaya çalışıp hata göstermemeli
+  await p.selectOption("#preset", "bos");
+  await p.waitForTimeout(300);
+  assert.equal((await p.textContent("#formErr")).trim(), "", "boş sayfada hemen hata çıkmamalı");
+  assert.equal(await p.inputValue("#form input[required]"), "");
+  // Grafikte sayı olmayan değer anlaşılır bir hata vermeli
+  await p.getByLabel("Site adı").fill("Pati Bakımevi");
+  await p.getByLabel("Ana başlık").fill("Sen tatildeyken o da tatilde");
+  await p.locator('details[data-sec="grafik"] > summary').click();
+  await p.locator('details[data-sec="grafik"] .include input').check();
+  const gItems = p.locator('details[data-sec="grafik"] .item');
+  await gItems.nth(0).getByLabel("Değer 1: Etiket").fill("Kediler");
+  await gItems.nth(0).getByLabel("Değer 1: Değer").fill("146");
+  await gItems.nth(1).getByLabel("Değer 2: Etiket").fill("Tavşanlar");
+  await gItems.nth(1).getByLabel("Değer 2: Değer").fill("yüz");
+  await p.click("#build");
+  await p.waitForSelector("#formErr .notice");
+  assert.match(await p.textContent("#formErr"), /"Tavşanlar" için değer sayı olmalı/);
+  await gItems.nth(1).getByLabel("Değer 2: Değer").fill("100");
+  await rebuilt(p, () => p.click("#build"));
+  assert.match(await frameText(p), /Pati Bakımevi/);
+  console.log("  ✓ boş sayfadan başlama ve grafik değer hatası");
+  await p.click("#t-icerik");
+
   // Formdan düzenleme: başlığı değiştir, yeni özellik ekle, sayfayı kur → önizlemede görünür
   await rebuilt(p, () => p.selectOption("#preset", "kafe"));
   const baslik = p.getByLabel("Ana başlık");
