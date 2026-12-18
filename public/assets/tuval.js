@@ -115,7 +115,8 @@ function islemKart(is) {
     h("div", { class: "islem-ust" }, `${SONUC[is.sonuc] || is.sonuc}${is.tur?.deger && TURLER[is.tur.deger] && !["yon"].includes(is.sonuc) ? `: ${TURLER[is.tur.deger].ad}` : ""}`),
     h("ul", { class: "cozum", "aria-label": "Nasıl anlaşıldı" },
       cip("Eylem", EYLEM_AD[is.eylem?.deger], is.eylem),
-      cip("Tür", TURLER[is.tur?.deger]?.ad, is.tur),
+      // yazı ve veri değişikliğinde tür hedeften gelir; ayrıca gösterilmez
+      ["metin", "veri"].includes(is.eylem?.deger) && is.hedef ? null : cip("Tür", TURLER[is.tur?.deger]?.ad, is.tur),
       cip("Yer", is.konum?.tarif, is.konum),
       cip("Hedef", is.hedef?.tarif, is.hedef),
       is.yon ? cip("Yön", YONLER[is.yon.deger]?.ad, is.yon) : null),
