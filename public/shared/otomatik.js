@@ -1,9 +1,12 @@
 // Otomatik kurulum: kullanıcı yalnızca sitenin adını ve ne iş yaptığını anlatan tek bir cümle yazar.
-// Jev bu cümleden (1) sektörü, (2) hangi bölümlerin sayfaya gireceğini, (3) tasarım yönünü ve (4) her bölümün
-// parçasını seçer. Model metin yazmaz: kullanıcının cümlesi giriş açıklaması olur, diğer yazılar sektör
+// Jev bu cümleden (1) sektörü, (2) hangi bölümlerin sayfaya gireceğini, (3) tasarım yönünü, (4) grafiğin konusunu,
+// (5) zemin desenini ve (6) her bölümün parçasını (grafikte grafik türünü) seçer. Model metin yazmaz: kullanıcının cümlesi giriş açıklaması olur, diğer yazılar sektör
 // şablonundaki sabit örneklerdir ve örnek olarak işaretlenir. Sunucu (api/compose.js) ve tarayıcıdaki
 // kural yedeği aynı fonksiyonları kullanır.
 import { SEKTORLER, SEKTOR, sablonIcerik } from "./sablonlar.js";
+import { GRAFIK_KONULARI } from "./grafik-konulari.js";
+import { DESENLER } from "./desenler.js";
+import { YONLER } from "./yonler.js";
 
 /** Jev'in girsin/girmesin kararı verdiği bölümler (üst menü, giriş ve alt bilgi her sayfada vardır) */
 export const KARAR_BOLUMLERI = ["ozellikler", "adimlar", "rakamlar", "fiyatlar", "sss", "cagri"];
@@ -89,13 +92,57 @@ export function bolumKararlari(cevaplar) {
   }));
 }
 
+// ---------------------------------------------------------------- grafik konusu ve desen (2. istek: sektör ve yön belli olunca)
+export const grafikKonulari = (sektor) => GRAFIK_KONULARI[sektor] || GRAFIK_KONULARI.diger;
+export const yonDesenleri = (yon) => Object.keys(DESENLER).filter((ad) => DESENLER[ad].yonler.includes(yon));
+
+/** Grafik sorusu: sektörün örnek grafik konularından hangisi bu işi en iyi anlatır */
+export function grafikKonuSorusu(sektor) {
+  return {
+    grafik: {
+      type: "choice",
+      instructions: "Bu işin ana sayfasına bir grafik konacak; veriler örnektir, kullanıcı sonra kendi sayılarını yazacak. Kullanıcının cümlesine göre ziyaretçiye en çok hangi grafik yardım eder?",
+      criteria: Object.fromEntries(grafikKonulari(sektor).map((k) => [k.id, `${k.ad}: ${k.tarif}`])),
+    },
+  };
+}
+/** Desen sorusu: seçilen tasarım yönüne yakışan zemin dokularından biri (giriş ve çağrı bölümünün zeminine hafifçe basılır) */
+export function desenSorusu(yon) {
+  return {
+    desen: {
+      type: "choice",
+      instructions: `Sayfanın giriş ve çağrı bölümlerinin zeminine çok hafif bir desen basılacak. Tasarım yönü "${YONLER[yon].ad}". Bu işe ve yöne hangi desen en çok yakışır?`,
+      criteria: Object.fromEntries(yonDesenleri(yon).map((ad) => [ad, `${DESENLER[ad].ad}: ${DESENLER[ad].tarif}`])),
+    },
+  };
+}
+const olasilikSirasi = (ans, ids) => {
+  const r = okunan(ans, ids);
+  if (r?.probabilities) {
+    const siralama = ids.map((id) => ({ id, olasilik: Number(r.probabilities[id]) || 0 })).sort((a, b) => b.olasilik - a.olasilik);
+    return { secilen: siralama[0].id, siralama, kaynak: "jev" };
+  }
+  if (r) return { secilen: r.value, siralama: [{ id: r.value, olasilik: null }], kaynak: "jev" };
+  return null;
+};
+/** Grafik cevabı → { secilen, siralama, kaynak } ; cevap yoksa sektörün ilk konusu (kural) */
+export function grafikKonuOku(ans, sektor) {
+  const ids = grafikKonulari(sektor).map((k) => k.id);
+  return olasilikSirasi(ans, ids) || { secilen: ids[0], siralama: [], kaynak: "kural" };
+}
+/** Desen cevabı → { secilen, siralama, kaynak } ; cevap yoksa yönün ilk deseni (kural) */
+export function desenOku(ans, yon) {
+  const ids = yonDesenleri(yon);
+  return olasilikSirasi(ans, ids) || { secilen: ids[0] || null, siralama: [], kaynak: "kural" };
+}
+
 /**
  * Otomatik içerik: sektör şablonu + kullanıcının cümlesi giriş açıklaması olarak.
  * Ana başlık sektörün örnek başlığıdır ve örnek olarak işaretlenir; açıklama kullanıcınındır.
  */
-export function otomatikIcerik({ marka, cumle, sektor }) {
+export function otomatikIcerik({ marka, cumle, sektor, grafikKonu }) {
   const t = SEKTOR[sektor] || SEKTOR.diger;
-  const { icerik, ornekler } = sablonIcerik({ marka, sektor: t.id, baslik: t.ornekBaslik });
+  const { icerik, ornekler } = sablonIcerik({ marka, sektor: t.id, baslik: t.ornekBaslik, grafikKonu });
   icerik.giris.metin = cumle;
   const isaretli = ornekler.filter((y) => y !== "giris.metin");
   return { icerik, ornekler: ["giris.baslik", ...isaretli] };
@@ -109,5 +156,7 @@ export function otomatikGirdi(body) {
   if (marka.length < 2 || marka.length > 60) return { hata: "Sitenin adı 2 ile 60 karakter arasında olmalı." };
   if (cumle.length < 8 || cumle.length > 240) return { hata: "Ne iş yaptığını 8 ile 240 karakter arasında, bir cümleyle anlat." };
   const sektor = typeof body?.sektor === "string" && SEKTOR[body.sektor] ? body.sektor : null;
-  return { marka, cumle, sektor };
+  // kullanıcı garajda grafik konusunu değiştirdiyse yeniden sorulmaz (konu o sektörün konularından olmalı)
+  const grafik = sektor && typeof body?.grafik === "string" && grafikKonulari(sektor).some((k) => k.id === body.grafik) ? body.grafik : null;
+  return { marka, cumle, sektor, grafik };
 }

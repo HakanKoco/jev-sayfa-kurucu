@@ -166,7 +166,7 @@ export function presentSections(c) {
 }
 
 // Etiketlerin çoğu ay, gün, yıl, çeyrek ya da tarihse veriler zaman serisidir.
-const ZAMAN = /^((19|20)\d{2}|q[1-4]|[1-4]\.?\s*çeyrek|oca|şub|mar|nis|may|haz|tem|ağu|eyl|eki|kas|ara|pzt|sal|çar|per|cum|cmt|paz|jan|feb|apr|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[./-]\d{1,2})/i;
+const ZAMAN = /^((19|20)\d{2}|q[1-4]|[1-4]\.?\s*çeyrek|oca|şub|mar|nis|may|haz|tem|ağu|eyl|eki|kas|ara|pzt|sal|çar|per|cum|cmt|paz|jan|feb|apr|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[./-]\d{1,2}|\d{1,2}:\d{2}|\d{1,2}\.?\s*hafta|hafta\s*\d)/i;
 const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
 
 /** Bileşen seçimini etkileyen, kodla ölçülebilen özellikler. */
@@ -193,8 +193,12 @@ export function contentStats(c) {
       enUzunEtiket: Math.max(...v.map((x) => x.etiket.length)),
       zamanSerisi: v.filter((x) => ZAMAN.test(x.etiket)).length >= Math.ceil(v.length * 0.7),
       ikiSeri: v.every((x) => Number.isFinite(x.deger2)),
-      // pay dağılımı gibi mi? birim yüzde ya da toplam 100'e yakın
-      payGibi: c.grafik.birim === "%" || Math.abs(v.reduce((a, x) => a + x.deger, 0) - 100) <= 2,
+      // pay dağılımı gibi mi? toplam 100'e yakın (birim yüzdeyse biraz daha esnek); zaman sırası pay değildir
+      payGibi: (() => {
+        const fark = Math.abs(v.reduce((a, x) => a + x.deger, 0) - 100);
+        const zamanli = v.filter((x) => ZAMAN.test(x.etiket)).length >= Math.ceil(v.length * 0.7);
+        return !zamanli && v.length >= 2 && (fark <= 2 || (c.grafik.birim === "%" && fark <= 5));
+      })(),
     };
   }
   if (c.fiyatlar) {

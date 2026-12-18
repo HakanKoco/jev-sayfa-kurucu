@@ -83,18 +83,27 @@ try {
     assert.match(JSON.stringify(jev.requests[0].questions), /Sakin ve zarif/);
   });
 
-  await t("compose otomatik: ad + tek cümle → Jev sektörü, bölümleri, yönü (1. istek) ve parçaları (2. istek) seçer", async () => {
+  await t("compose otomatik: ad + tek cümle → Jev sektörü, bölümleri, yönü (1. istek), grafik konusunu ve deseni (2. istek), parçaları (3. istek) seçer", async () => {
     env({ JEV_API_KEY: "test-jev", GEMINI_API_KEY: "test-gemini" });
     jev.requests = [];
     const cumle = "Samsun'da 6-14 yaş çocuklara lisanslı antrenörlerle futbol ve spor eğitimi veren kulübüz.";
     const { status, json } = await post({ otomatik: true, marka: "Mavi Çizgi Futbol Okulu", cumle });
     assert.equal(status, 200);
     assert.equal(json.provider, "jev");
-    assert.equal(jev.requests.length, 2, "iki istek: karar soruları, parçalar");
-    const [q1, q2] = jev.requests.map((r) => r.questions);
+    assert.equal(jev.requests.length, 3, "üç istek: karar soruları, grafik ve desen, parçalar");
+    const [q1, q2, q3] = jev.requests.map((r) => r.questions);
     assert.deepEqual(Object.keys(q1).sort(), ["b_adimlar", "b_cagri", "b_fiyatlar", "b_ozellikler", "b_rakamlar", "b_sss", "sektor", "yon"]);
     assert.deepEqual(jev.requests[0].state, { marka: "Mavi Çizgi Futbol Okulu", is: cumle }, "ilk istekte yalnızca kullanıcının yazdıkları");
-    assert.ok(Object.keys(q2).every((k) => k.startsWith("g_")));
+    assert.deepEqual(Object.keys(q2).sort(), ["desen", "grafik"]);
+    assert.equal(jev.requests[1].state.yon, YONLER[json.secilen].ad, "desen seçilen yön için sorulur");
+    assert.ok(Object.keys(q3).every((k) => k.startsWith("g_")));
+    assert.ok(q3.g_grafik, "grafik türü de sorulur");
+    assert.equal(json.otomatik.grafik.kaynak, "jev");
+    assert.equal(json.icerik.grafik.konu, json.otomatik.grafik.secilen, "içerikteki grafik Jev'in konusu");
+    assert.ok(json.ornekler.includes("grafik.veriler"), "grafik verisi örnek olarak işaretli");
+    assert.equal(json.otomatik.desen.kaynak, "jev");
+    assert.ok(Object.keys(q2.desen.criteria).includes(json.otomatik.desen.secilen));
+    assert.ok(json.bolumler.grafik.siralama.length > 3, "grafik türleri sıralandı");
     assert.equal(json.otomatik.sektor.kaynak, "jev");
     assert.equal(json.otomatik.sektor.siralama.length, 10);
     assert.equal(json.otomatik.sektor.secilen, json.otomatik.sektor.siralama[0].id);
@@ -104,7 +113,7 @@ try {
     assert.equal(json.icerik.giris.metin, cumle, "cümle giriş açıklaması");
     assert.ok(json.ornekler.includes("giris.baslik"));
     assert.equal(json.secilen, json.yon.siralama[0].yon);
-    assert.equal(jev.requests[1].state.yon, YONLER[json.secilen].ad, "parçalar seçilen yön için sorulur");
+    assert.equal(jev.requests[2].state.yon, YONLER[json.secilen].ad, "parçalar seçilen yön için sorulur");
     assert.ok(json.bolumler.giris && json.bolumler.ozellikler);
     // kullanıcı sektörü değiştirince sektör sorulmaz
     jev.requests = [];
@@ -113,6 +122,12 @@ try {
     assert.equal(r2.json.otomatik.sektor.secilen, "egitim");
     assert.ok(!("sektor" in jev.requests[0].questions));
     assert.equal(jev.requests[0].state.sektor, "Kurs, okul ya da özel ders");
+    // kullanıcı grafik konusunu seçtiyse konu sorulmaz, desen yine sorulur
+    jev.requests = [];
+    const r4 = await post({ otomatik: true, marka: "Mavi Çizgi", cumle, sektor: "spor", grafik: "yas_gruplari" });
+    assert.equal(r4.json.otomatik.grafik.kaynak, "kullanici");
+    assert.equal(r4.json.icerik.grafik.konu, "yas_gruplari");
+    assert.deepEqual(Object.keys(jev.requests[1].questions), ["desen"]);
     // geçersiz girdi
     const r3 = await post({ otomatik: true, marka: "X", cumle: "kısa" });
     assert.equal(r3.status, 400);

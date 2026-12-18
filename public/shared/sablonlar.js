@@ -3,6 +3,8 @@
 // Örnek metin olarak kalan her alan arayüzde işaretlenir ve indirmeden önce uyarılır.
 // Sayı ve fiyat içeren bölümler (rakamlar, fiyatlar) gerçek bilgi gerektirdiği için başlangıçta kapalıdır.
 
+import { GRAFIK_KONULARI } from "./grafik-konulari.js";
+
 const bag = (etiket, adres) => ({ etiket, adres });
 const oge = (baslik, metin) => ({ baslik, metin });
 const soru = (s, c) => ({ soru: s, cevap: c });
@@ -174,8 +176,10 @@ export const GARAJ_BOLUMLERI = ["ust", "giris", "ozellikler", "adimlar", "rakaml
  * Üç cevaptan ham içerik kurar (validateContent'e verilecek biçimde).
  * Ayrıca örnek metin olarak gelen alanların yollarını döner; kullanıcı değiştirdikçe listeden çıkar.
  */
-export function sablonIcerik({ marka, sektor, baslik }) {
+export function sablonIcerik({ marka, sektor, baslik, grafikKonu }) {
   const t = SEKTOR[sektor] || SEKTOR.diger;
+  const konular = GRAFIK_KONULARI[t.id] || GRAFIK_KONULARI.diger;
+  const konu = konular.find((k) => k.id === grafikKonu) || konular[0];
   const menu = [bag(t.menuAdi, "#ozellikler"), bag("Sık sorulanlar", "#sss"), bag("İletişim", "#cagri")];
   const icerik = JSON.parse(JSON.stringify({
     marka,
@@ -186,6 +190,7 @@ export function sablonIcerik({ marka, sektor, baslik }) {
     ozellikler: t.ozellikler,
     adimlar: t.adimlar,
     rakamlar: t.rakamlar,
+    grafik: { ...konu.grafik, konu: konu.id },
     fiyatlar: t.fiyatlar,
     sss: t.sss,
     cagri: t.cagri,
@@ -202,7 +207,12 @@ export function ornekYollari(icerik) {
     if (Array.isArray(v)) v.forEach((x, i) => gez(x, [...yol, i]));
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (!["adres", "gorsel", "renk"].includes(k)) gez(x, [...yol, k]);
   };
-  for (const k of ["menu", "dugme", "giris", "ozellikler", "adimlar", "rakamlar", "fiyatlar", "sss", "cagri", "alt"]) gez(icerik[k], [k]);
+  for (const k of ["menu", "dugme", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "fiyatlar", "sss", "cagri", "alt"]) gez(icerik[k], [k]);
+  // grafiğin sayıları da örnek: yazılarla birlikte tek bir "veriler" kalemi olarak işaretlenir
+  if (icerik.grafik) {
+    for (let i = yollar.length - 1; i >= 0; i--) if (/^grafik\.(veriler|seriler|konu)/.test(yollar[i])) yollar.splice(i, 1);
+    yollar.push("grafik.veriler");
+  }
   // menü ve düğme yazıları genel ifadeler ("Randevu al"); örnek uyarısı yalnızca içerik iddia eden metinler için
   const genel = /^(menu|dugme|alt\.baglantilar)\.|\.(birincil|ikincil|dugme)\.etiket$/;
   return yollar.filter((y) => !["giris.baslik", "alt.metin"].includes(y) && !genel.test(y));

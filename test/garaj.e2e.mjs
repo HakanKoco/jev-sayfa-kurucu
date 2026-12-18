@@ -48,7 +48,7 @@ try {
   await p.fill("#bCumle", CUMLE);
   await yenilendi(p, () => p.click("#bGir"));
   await cerceve(p).getByText(CUMLE).waitFor();
-  assert.equal(jev.requests.length, 2, "karar soruları ve parçalar için iki Jev isteği");
+  assert.equal(jev.requests.length, 3, "karar soruları, grafik ve desen, parçalar için üç Jev isteği");
   assert.deepEqual(jev.requests[0].state, { marka: "Mavi Çizgi Futbol Okulu", is: CUMLE });
   console.log("  ✓ ad ve tek cümleyle Jev sayfayı kurar");
 
@@ -62,6 +62,11 @@ try {
   assert.match(ozet, /Özellikler/);
   assert.ok(await p.locator(".kararlar .oran").count() >= 4, "olasılıklar görünür");
   assert.match(ozet, /yazı örnek metin/);
+  assert.match(ozet, /Grafik/);
+  assert.match(ozet, /Zemin deseni/);
+  // otomatik sayfada grafik (Chart.js ya da Charts.css) ve desen var; Chart.js gerçekten çizer
+  await p.waitForFunction(() => { const d = document.querySelector("#frame").contentDocument; const c = d.querySelector("canvas[data-grafik]"); return d.querySelector("table.charts-css") || (c && d.defaultView.Chart?.getChart(c)); }, null, { timeout: 10000 });
+  assert.ok(await p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.querySelector("#giris[data-desen], #cagri[data-desen]"))), "giriş ya da çağrıda desen");
   const yonJev = await yonu(p);
   const kayit0 = await p.evaluate(() => JSON.parse(localStorage.getItem("jev-garaj-v1")));
   assert.equal(kayit0.otomatik.sektor.secilen, "spor");
@@ -159,6 +164,33 @@ try {
   await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").check());
   console.log("  ✓ bölüm aç-kapa");
 
+  // 6b. Grafik: kendi verini yaz → örnek işareti kalkar, grafik yeni veriyle çizilir; konu değişince örnek veri gelir
+  const grafikAdimi = await p.evaluate(() => [...document.querySelectorAll("#ray button")].findIndex((b) => /Grafik/.test(b.textContent)));
+  await p.locator("#ray button").nth(grafikAdimi).click();
+  assert.match(await p.textContent("#adim"), /Grafiğin verisi/);
+  await p.fill("#gVeri", "Oca: 40\nŞub: 55\nMar: 61\nNis: 78");
+  await p.fill("#gBirim", "sporcu");
+  await yenilendi(p, () => p.getByRole("button", { name: "Uygula" }).click());
+  await p.waitForFunction(() => !/sıralıyor/.test(document.getElementById("durum").textContent));
+  const kg = await p.evaluate(() => JSON.parse(localStorage.getItem("jev-garaj-v1")));
+  assert.deepEqual(kg.icerik.grafik.veriler.map((x) => x.deger), [40, 55, 61, 78]);
+  assert.ok(!kg.ornekler.includes("grafik.veriler"), "kendi verisi örnek sayılmaz");
+  await p.waitForFunction(() => /"degerler":\[40,55,61,78\]/.test(document.querySelector("#frame").contentDocument.querySelector("[data-grafik]")?.getAttribute("data-grafik") || "") || /78 sporcu/.test(document.querySelector("#frame").contentDocument.body.textContent));
+  // hatalı satır anlaşılır uyarı verir
+  await p.fill("#gVeri", "Oca: 40\nyalnızca yazı");
+  await p.getByRole("button", { name: "Uygula" }).click();
+  assert.match(await p.textContent("#gVeriHata"), /sayı bulunamadı/);
+  // konu değişince o konunun örnek verisi gelir
+  const konular = await p.$$eval("#gKonu option", (l) => l.map((o) => o.value));
+  const yeniKonu = konular.find((k) => k !== kg.icerik.grafik.konu);
+  await yenilendi(p, () => p.selectOption("#gKonu", yeniKonu));
+  await p.waitForFunction(() => !/sıralıyor/.test(document.getElementById("durum").textContent));
+  const kg2 = await p.evaluate(() => JSON.parse(localStorage.getItem("jev-garaj-v1")));
+  assert.equal(kg2.icerik.grafik.konu, yeniKonu);
+  assert.ok(kg2.ornekler.includes("grafik.veriler"));
+  await p.screenshot({ path: path.join(out, "garaj-grafik.png") });
+  console.log("  ✓ grafik: kendi verisi, konu değiştirme");
+
   // 7. Bitir: örnek metin uyarısı, tıklayınca önizlemede o yazıya gider; indirme
   const bitir = await p.locator("#ray button").count();
   await p.locator("#ray button").nth(bitir - 1).click();
@@ -174,6 +206,7 @@ try {
   assert.match(file, new RegExp(`<body data-yon="${yeniYon}">`));
   assert.doesNotMatch(file, /data-alan|contenteditable|data-ornek/, "indirilen sayfada düzenleme izi olmamalı");
   assert.match(file, /son seçimi kullanıcı yaptı/, "kullanıcı değiştirince kaynak notu da değişir");
+  if (file.length >= 140_000) fs.writeFileSync(path.join(tmp, "buyuk.html"), file);
   assert.ok(file.length < 140_000, `kullanılmayan CSS atılmalı (${file.length})`);
   console.log("  ✓ bitir: örnek uyarısı ve indirme");
 

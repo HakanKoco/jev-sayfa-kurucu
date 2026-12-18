@@ -1,7 +1,8 @@
 // POST /api/compose — içeriğe göre üç aday ana sayfa kurar ve Jev'e en iyisini seçtirir.
 // { garaj: true } ile: Jev tasarım yönlerini ve her bölümün parçalarını olasılığa göre sıralar, seçimi kullanıcı yapar.
 // { otomatik: true, marka, cumle } ile: kullanıcı yalnızca site adını ve tek cümle yazar; Jev sektörü, girecek bölümleri,
-//   tasarım yönünü (1. istek) ve her bölümün parçasını (2. istek) seçer. Sonuç garajın durumuyla aynı biçimdedir;
+//   tasarım yönünü (1. istek), grafiğin konusunu ve zemin desenini (2. istek), her bölümün parçasını (3. istek)
+//   seçer. Sonuç garajın durumuyla aynı biçimdedir;
 //   kullanıcı isterse garajda düzeltir.
 //  1. Jev tasarım yönünü seçer (8 yönden; en olası üçü alınır).
 //  2. Her yön için her bölümde kod uygun bileşenleri eler ve yöne göre 5 aday sıralar; Jev birini seçer.
@@ -15,7 +16,7 @@ import { validateContent, ContentError, SECTION_LABEL } from "../public/shared/c
 import { buildState, yonSorusu, ucYon, bolumSorulari, sayfaKur, elestirmenSorusu, elestirmenOku, hazirla, listeler, garajListeleri, garajSorulari, garajSirala, yonSiralamasi } from "../public/shared/secim.js";
 import { YONLER } from "../public/shared/yonler.js";
 import { SEKTOR } from "../public/shared/sablonlar.js";
-import { sektorSorusu, bolumKararSorulari, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi } from "../public/shared/otomatik.js";
+import { sektorSorusu, bolumKararSorulari, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi, grafikKonuSorusu, grafikKonuOku, desenSorusu, desenOku } from "../public/shared/otomatik.js";
 
 const CONTEXT =
   "Aşağıda bir web sitesi ana sayfasının içeriği ve içerikten ölçülen özellikler var. Bu sayfa hazır bileşen kütüphanelerinden kurulacak. " +
@@ -45,17 +46,23 @@ async function otomatik(body) {
   const c1 = await sor(st1, { ...(g.sektor ? {} : sektorSorusu()), ...bolumKararSorulari(), ...yonSorusu() }, durum);
   const sektor = g.sektor ? { secilen: g.sektor, siralama: [], kaynak: "kullanici" } : sektorOku(c1.sektor, g.cumle);
   const bolumKarar = bolumKararlari(c1);
-  const { icerik, ornekler } = otomatikIcerik({ marka: g.marka, cumle: g.cumle, sektor: sektor.secilen });
+  const ilk = otomatikIcerik({ marka: g.marka, cumle: g.cumle, sektor: sektor.secilen, grafikKonu: g.grafik });
+  const yon = yonSiralamasi(c1.yon, validateContent({ ...ilk.icerik, renk: "#2b44b8", renkOzel: false }));
+  const secilen = yon.siralama[0].yon;
+  // 2. istek: sektör ve yön belli; grafiğin konusu (sektörün örnek konuları) ve zemin deseni (yöne yakışanlar)
+  const st2 = { marka: g.marka, is: g.cumle, sektor: SEKTOR[sektor.secilen].ad, yon: YONLER[secilen].ad };
+  const c2 = await sor(st2, { ...(g.grafik ? {} : grafikKonuSorusu(sektor.secilen)), ...desenSorusu(secilen) }, durum);
+  const grafik = g.grafik ? { secilen: g.grafik, siralama: [], kaynak: "kullanici" } : grafikKonuOku(c2.grafik, sektor.secilen);
+  const desen = desenOku(c2.desen, secilen);
+  const { icerik, ornekler } = otomatikIcerik({ marka: g.marka, cumle: g.cumle, sektor: sektor.secilen, grafikKonu: grafik.secilen });
   // Jev'e parçalar için bütün bölümler gider (garajda sonradan açılabilsinler); sayfaya girmeyenler tarayıcıda kapatılır
   const content = validateContent({ ...icerik, renk: "#2b44b8", renkOzel: false });
-  const yon = yonSiralamasi(c1.yon, content);
-  const secilen = yon.siralama[0].yon;
-  // 2. istek: seçilen yönde her bölümün parçaları
+  // 3. istek: seçilen yönde her bölümün parçaları (grafikte grafik türü verinin biçimine göre elenir ve sıralanır)
   const { s, secs } = hazirla(content);
   const G = garajListeleri(content, s, secs, secilen);
   const state = { ...buildState(content), sektor: SEKTOR[sektor.secilen].ad, yon: YONLER[secilen].ad };
   const bolumler = garajSirala(G, await sor(state, garajSorulari(secilen, G), durum));
-  return { ...durum, otomatik: { marka: g.marka, cumle: g.cumle, sektor, bolumKarar }, icerik, ornekler, yon, secilen, bolumler };
+  return { ...durum, otomatik: { marka: g.marka, cumle: g.cumle, sektor, bolumKarar, grafik, desen }, icerik, ornekler, yon, secilen, bolumler };
 }
 
 export default withApi(

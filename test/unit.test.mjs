@@ -4,12 +4,13 @@ import fs from "node:fs";
 import { validateContent, contentStats, safeHref, safeImage, parseNum, ContentError, SECTIONS } from "../public/shared/content.js";
 import { HAVUZ } from "../public/shared/havuz.js";
 import { YONLER, YON_ADLARI, yonCss, fontUrl, parlaklik } from "../public/shared/yonler.js";
-import { byId, uygun, kisaListe, buildState, yonSorusu, bolumSorulari, ucYon, sayfaKur, ritimDuzelt, zeminDagit, ozgunlukPuani, elestirmenSorusu, elestirmenOku, kuralYonleri, hazirla, listeler, tarif, yerlesimImzasi, garajAdaylari, garajListeleri, garajSorulari, garajSirala, yonSiralamasi, garajVarsayilan, garajSayfasi } from "../public/shared/secim.js";
+import { byId, uygun, havuzu, kisaListe, buildState, yonSorusu, bolumSorulari, ucYon, sayfaKur, ritimDuzelt, zeminDagit, ozgunlukPuani, elestirmenSorusu, elestirmenOku, kuralYonleri, hazirla, listeler, tarif, yerlesimImzasi, garajAdaylari, garajListeleri, garajSorulari, garajSirala, yonSiralamasi, garajVarsayilan, garajSayfasi } from "../public/shared/secim.js";
 import { SEKTORLER, sablonIcerik, ornekYollari, BASTA_KAPALI, baglantilariOnar } from "../public/shared/sablonlar.js";
 import { doldur } from "../public/shared/doldur.js";
 import { parseHTML } from "linkedom";
 import { PRESETS } from "../public/shared/presets.js";
-import { KARAR_BOLUMLERI, sektorSorusu, bolumKararSorulari, sektorOku, kuralSektor, bolumKararlari, otomatikIcerik, otomatikGirdi } from "../public/shared/otomatik.js";
+import { KARAR_BOLUMLERI, sektorSorusu, bolumKararSorulari, sektorOku, kuralSektor, bolumKararlari, otomatikIcerik, otomatikGirdi, grafikKonulari, grafikKonuSorusu, grafikKonuOku, yonDesenleri, desenSorusu, desenOku } from "../public/shared/otomatik.js";
+import { veriAyristir, veriYaz } from "../public/shared/veri.js";
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log(`  ✓ ${name}`); };
@@ -277,8 +278,60 @@ t("otomatik: sektör, bölüm ve girdi soruları; cevaplar okunur, yoksa kuralla
   // girdi
   assert.match(otomatikGirdi({ marka: "", cumle: "uzun bir cümle" }).hata, /adı/);
   assert.match(otomatikGirdi({ marka: "Ad", cumle: "kısa" }).hata, /cümleyle/);
-  assert.deepEqual(otomatikGirdi({ marka: "  Mavi   Çizgi ", cumle: "Futbol   okulu işletiyoruz.", sektor: "spor" }), { marka: "Mavi Çizgi", cumle: "Futbol okulu işletiyoruz.", sektor: "spor" });
+  assert.deepEqual(otomatikGirdi({ marka: "  Mavi   Çizgi ", cumle: "Futbol   okulu işletiyoruz.", sektor: "spor" }), { marka: "Mavi Çizgi", cumle: "Futbol okulu işletiyoruz.", sektor: "spor", grafik: null });
   assert.equal(otomatikGirdi({ marka: "Ad", cumle: "Futbol okulu işletiyoruz.", sektor: "uydurma" }).sektor, null);
+  assert.equal(otomatikGirdi({ marka: "Ad", cumle: "Futbol okulu işletiyoruz.", sektor: "spor", grafik: "yas_gruplari" }).grafik, "yas_gruplari");
+  assert.equal(otomatikGirdi({ marka: "Ad", cumle: "Futbol okulu işletiyoruz.", sektor: "spor", grafik: "satis_payi" }).grafik, null, "başka sektörün konusu okunmaz");
+});
+
+t("otomatik grafik ve desen: sektörün konuları, yönün desenleri; cevap yoksa kural; grafik verisi örnek olarak işaretli", () => {
+  for (const sek of SEKTORLER) {
+    const konular = grafikKonulari(sek.id);
+    assert.ok(konular.length >= 3, `${sek.id}: en az üç grafik konusu`);
+    const q = grafikKonuSorusu(sek.id).grafik;
+    assert.deepEqual(Object.keys(q.criteria), konular.map((k) => k.id));
+    for (const k of konular) {
+      const { icerik, ornekler } = otomatikIcerik({ marka: "A", cumle: "Bir cümle yazdık.", sektor: sek.id, grafikKonu: k.id });
+      const c = validateContent({ ...icerik, renk: "#2b44b8" });
+      assert.ok(c.grafik && c.grafik.veriler.length >= 3, `${sek.id}/${k.id}: grafik geçerli`);
+      assert.ok(ornekler.includes("grafik.veriler") && ornekler.includes("grafik.baslik"), `${sek.id}/${k.id}: örnek işaretli`);
+      // her konu için en az bir Chart.js grafiği uygun
+      const s = contentStats(c);
+      assert.ok(havuzu("grafik").some((g) => g.grafik && uygun(g, "grafik", c, s) === true), `${sek.id}/${k.id}: uygun grafik var`);
+    }
+  }
+  const ch2 = (choice, probabilities) => ({ type: "choice", value: choice, confidence: 0.7, probabilities });
+  const gk = grafikKonuOku(ch2("yas_gruplari", { uye_artisi: 0.2, yas_gruplari: 0.7, haftalik_ders: 0.1 }), "spor");
+  assert.equal(gk.secilen, "yas_gruplari");
+  assert.equal(gk.kaynak, "jev");
+  assert.equal(grafikKonuOku(null, "spor").secilen, grafikKonulari("spor")[0].id, "cevap yoksa ilk konu");
+  assert.equal(grafikKonuOku(null, "spor").kaynak, "kural");
+  for (const yon of YON_ADLARI) {
+    const d = yonDesenleri(yon);
+    assert.ok(d.length >= 3, `${yon}: en az üç desen`);
+    assert.deepEqual(Object.keys(desenSorusu(yon).desen.criteria), d);
+    assert.equal(desenOku(null, yon).secilen, d[0]);
+  }
+  assert.equal(desenOku(ch2("leaf", { leaf: 0.6, linesInMotion: 0.4 }), "dogal").secilen, "leaf");
+  // pay gibi: toplamı 100 olan kategoriler evet; yüzde birimli zaman sırası hayır
+  const pay = (veriler, birim) => contentStats(validateContent({ marka: "A", giris: { baslik: "B" }, grafik: { birim, veriler } })).grafik.payGibi;
+  assert.equal(pay([{ etiket: "Kahve", deger: 60 }, { etiket: "Çay", deger: 40 }], ""), true);
+  assert.equal(pay([{ etiket: "2021", deger: 88 }, { etiket: "2022", deger: 90 }], "%"), false);
+  assert.equal(pay([{ etiket: "A kursu", deger: 85 }, { etiket: "B kursu", deger: 70 }], "%"), false);
+});
+
+t("serbest veri: Türkçe sayılar, iki seri, satır ve virgül ayracı", () => {
+  const v = (m, o) => veriAyristir(m, o).veriler;
+  assert.deepEqual(v("Ocak 120, Şubat 1.500, Mart 0,5"), [{ etiket: "Ocak", deger: 120 }, { etiket: "Şubat", deger: 1500 }, { etiket: "Mart", deger: 0.5 }]);
+  assert.deepEqual(v("ocakta 120 şubatta 150"), [{ etiket: "ocakta", deger: 120 }, { etiket: "şubatta", deger: 150 }]);
+  assert.deepEqual(v("2021 88 2022 90"), [{ etiket: "2021", deger: 88 }, { etiket: "2022", deger: 90 }]);
+  assert.deepEqual(v("Oca: 2100 / 1800\nŞub: 2300 / 1900", { satir: true }), [{ etiket: "Oca", deger: 2100, deger2: 1800 }, { etiket: "Şub", deger: 2300, deger2: 1900 }]);
+  assert.deepEqual(v("Kâğıt üzerinde, elle: 12\n08:00: 14", { satir: true }), [{ etiket: "Kâğıt üzerinde, elle", deger: 12 }, { etiket: "08:00", deger: 14 }]);
+  assert.equal(veriAyristir("Kahve %34; Çay %66").yuzde, true);
+  assert.equal(veriAyristir("kahve yüzde 40 çay yüzde 60").yuzde, true);
+  assert.deepEqual(veriAyristir("sadece yazı").atlanan, ["sadece yazı"]);
+  const geri = veriYaz([{ etiket: "Oca", deger: 2100.5, deger2: 1800 }], "");
+  assert.deepEqual(v(geri, { satir: true }), [{ etiket: "Oca", deger: 2100.5, deger2: 1800 }], "yazılan veri geri okunur");
 });
 
 t("kapalı bölüme giden bağlantılar onarılır", () => {

@@ -8,7 +8,9 @@ import { byId, tarif, garajSayfasi, garajVarsayilan, garajListeleri, garajSirala
 import { YONLER, YON_ADLARI } from "/shared/yonler.js";
 import { buildPage } from "/shared/render.js";
 import { SEKTORLER, SEKTOR, BASTA_KAPALI, GARAJ_BOLUMLERI, baglantilariOnar } from "/shared/sablonlar.js";
-import { KARAR_BOLUMLERI, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi } from "/shared/otomatik.js";
+import { KARAR_BOLUMLERI, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi, grafikKonulari, grafikKonuOku, yonDesenleri, desenOku } from "/shared/otomatik.js";
+import { DESENLER } from "/shared/desenler.js";
+import { veriAyristir, veriYaz } from "/shared/veri.js";
 import { cerceveYerlesimi, kucult, mutlak, dosyaAdi, indir, sekmedeAc, cssYukle, kisaKaynak } from "/assets/sayfa-araclari.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +47,8 @@ const yuzde = (v) => `%${Math.round(v * 100)}`;
 // ---------------------------------------------------------------- durum
 const G = {
   bilgi: null, // { marka, sektor, baslik }
-  otomatik: null, // { marka, cumle, sektor: { secilen, siralama, kaynak }, bolumKarar }: Jev'in otomatik kurulum kararları
+  otomatik: null, // { marka, cumle, sektor, bolumKarar, grafik, desen }: Jev'in otomatik kurulum kararları ({ secilen, siralama, kaynak })
+  desenSecim: undefined, // undefined: Jev'in (ya da yönün) deseni; null: desen yok; ad: kullanıcının seçtiği desen
   icerik: null, // ham içerik: şablondaki bütün bölümler (kapalılar dahil)
   ornekler: new Set(), // hâlâ örnek metin olan alanların yolları
   kapali: new Set(),
@@ -93,6 +96,13 @@ const varMi = (sec) => CEKIRDEK.includes(sec) || Boolean(G.icerik?.[sec]);
 const acikMi = (sec) => varMi(sec) && !G.kapali.has(sec);
 const aktifSecimler = () => Object.fromEntries(Object.entries(G.secimler).filter(([sec]) => acikMi(sec)));
 const siralama = (sec) => G.siralar[G.yon]?.bolumler?.[sec]?.siralama || [];
+/** Sayfanın deseni: kullanıcının seçimi; yoksa Jev'in bu yön için seçtiği; o da yoksa yönün ilk deseni (kural) */
+function aktifDesen() {
+  if (G.desenSecim !== undefined) return G.desenSecim;
+  const d = G.otomatik?.desen;
+  if (d && d.yon === G.yon && d.secilen) return d.secilen;
+  return yonDesenleri(G.yon)[0] || null;
+}
 /** Sayfada görünen bölümlerdeki örnek yazılar */
 const kalanOrnekler = () => [...G.ornekler].filter((y) => { const k = y.split(".")[0]; return !GARAJ_BOLUMLERI.includes(k) || acikMi(k); });
 
@@ -157,7 +167,7 @@ async function ciz(odak) {
     if (e instanceof ContentError) return durum(e.message);
     throw e;
   }
-  let r = await buildPage("", c, garajSayfasi(G.yon, aktifSecimler()), css, { duzenle: true, garaj: true });
+  let r = await buildPage("", c, garajSayfasi(G.yon, aktifSecimler(), aktifDesen()), css, { duzenle: true, garaj: true });
   // Bir parça bu içerikle doldurulamadıysa sıradakine geçilir (en fazla iki deneme)
   for (let deneme = 0; deneme < 2 && Object.keys(r.sorunlar).length; deneme++) {
     for (const sec of Object.keys(r.sorunlar)) {
@@ -165,7 +175,7 @@ async function ciz(odak) {
       const yeni = ids[ids.indexOf(G.secimler[sec]) + 1];
       if (yeni) G.secimler[sec] = yeni;
     }
-    r = await buildPage("", c, garajSayfasi(G.yon, aktifSecimler()), css, { duzenle: true, garaj: true });
+    r = await buildPage("", c, garajSayfasi(G.yon, aktifSecimler(), aktifDesen()), css, { duzenle: true, garaj: true });
   }
   sonHtml = r.html;
   const frame = $("frame");
@@ -310,7 +320,50 @@ function yonAdimi() {
       h("label", { class: "renk ozel" },
         h("input", { type: "color", value: G.renk && !RENKLER.includes(G.renk) ? G.renk : "#2b44b8", onchange: (e) => renkSec(e.target.value) }),
         "Kendi rengin")),
+    h("h3", {}, "Zemin deseni"),
+    h("p", { class: "hint" }, "Giriş ve çağrı bölümlerinin zeminine yönün rengiyle hafifçe basılır (Hero Patterns)."),
+    h("div", { class: "sektor-degis" }, h("label", { for: "yDesen" }, "Desen"), desenSecici("yDesen")),
   ];
+}
+/** Zemin deseni seçici: yöne yakışan desenler önce (Jev'in olasılıklarıyla), sonra diğerleri, en sonda "desen yok" */
+function desenSecici(id) {
+  const yonun = yonDesenleri(G.yon);
+  const d = G.otomatik?.desen;
+  const olas = (ad) => (d && d.yon === G.yon ? d.siralama.find((x) => x.id === ad)?.olasilik : null);
+  const etiket = (ad) => `${DESENLER[ad].ad}${olas(ad) != null ? ` (Jev ${yuzde(olas(ad))})` : ""}`;
+  const simdiki = aktifDesen();
+  const sec = h("select", { id, onchange: (e) => desenSec(e.target.value) },
+    h("optgroup", { label: `${YONLER[G.yon].ad} yönüne yakışanlar` }, yonun.map((ad) => h("option", { value: ad }, etiket(ad)))),
+    h("optgroup", { label: "Diğer desenler" }, Object.keys(DESENLER).filter((ad) => !yonun.includes(ad)).map((ad) => h("option", { value: ad }, DESENLER[ad].ad))),
+    h("option", { value: "" }, "Desen yok"));
+  sec.value = simdiki || "";
+  return sec;
+}
+async function desenSec(ad) {
+  G.desenSecim = ad || null;
+  kaydet();
+  await ciz(aktifSecimler().giris ? "giris" : null);
+}
+async function grafikKonuSec(id) {
+  const k = grafikKonulari(G.bilgi.sektor).find((x) => x.id === id);
+  if (!k) return;
+  // konu değişince örnek veri de değişir; grafik türü verinin biçimine göre yeniden sıralanır
+  G.icerik.grafik = { ...structuredClone(k.grafik), konu: k.id };
+  for (const y of [...G.ornekler]) if (y.startsWith("grafik.")) G.ornekler.delete(y);
+  for (const y of ["grafik.baslik", "grafik.metin", "grafik.veriler"]) G.ornekler.add(y);
+  if (G.otomatik) G.otomatik.grafik = { ...(G.otomatik.grafik || {}), secilen: id, kaynak: "kullanici" };
+  await yenidenSirala("grafik");
+}
+/** İçerik, parçaların uygunluğunu değiştirdi: Jev bütün bölümleri bu yönde yeniden sıralar (elle seçilenler korunur) */
+async function yenidenSirala(odak) {
+  G.siralar = {};
+  G.elle.delete(odak);
+  durum("Jev parçaları yeniden sıralıyor…");
+  await sirala(G.yon);
+  varsayilanlariUygula();
+  kaydet();
+  adimCiz();
+  await ciz(odak);
 }
 function oran(v) {
   return h("span", { class: "oran", title: `Jev'in olasılığı ${yuzde(v)}` },
@@ -417,6 +470,35 @@ function ekAlanlar(sec) {
       h("input", { id: "gCagri", value: G.icerik.cagri?.birincil?.adres && G.icerik.cagri.birincil.adres !== "#" ? G.icerik.cagri.birincil.adres.replace(/^mailto:|^tel:/, "") : "", placeholder: "E-posta, telefon ya da web adresi", onchange: (e) => cagriAdresi(e.target.value) }),
       h("p", { class: "hint" }, "Örn. merhaba@ornek.com, 0555 123 45 67 ya da https://…"));
   }
+  if (sec === "grafik" && G.icerik.grafik) {
+    const g = G.icerik.grafik;
+    const konular = G.bilgi?.sektor ? grafikKonulari(G.bilgi.sektor) : [];
+    const ornek = G.ornekler.has("grafik.veriler");
+    return h("details", { class: "ek", open: true },
+      h("summary", {}, "Grafiğin verisi"),
+      ornek ? h("p", { class: "not" }, "Bu sayılar örnek. Kendi sayılarını yaz; grafik türü verinin biçimine göre yeniden seçilir.") : null,
+      konular.length ? [
+        h("label", { for: "gKonu" }, "Grafiğin konusu"),
+        (() => {
+          const k = G.otomatik?.grafik;
+          const olas = (id) => k?.siralama?.find((x) => x.id === id)?.olasilik;
+          const sel = h("select", { id: "gKonu", onchange: (e) => grafikKonuSec(e.target.value) },
+            konular.map((x) => h("option", { value: x.id }, `${x.ad}${olas(x.id) != null ? ` (Jev ${yuzde(olas(x.id))})` : ""}`)));
+          sel.value = g.konu || konular[0].id;
+          return sel;
+        })(),
+        h("p", { class: "hint" }, "Konu değişirse örnek veri de değişir."),
+      ] : null,
+      h("label", { for: "gVeri" }, "Veriler"),
+      h("textarea", { id: "gVeri", rows: "8", spellcheck: "false" }, veriYaz(g.veriler, g.birim)),
+      h("p", { class: "hint" }, "Her satıra bir etiket ve sayı yaz, ör. \"Ocak: 120\". İki seri için iki sayı: \"Ocak: 120 / 95\"."),
+      h("label", { for: "gBirim" }, "Birim"),
+      h("input", { id: "gBirim", value: g.birim || "", placeholder: "Örn. kişi, TL, % (pay grafiği için %)" }),
+      h("label", { for: "gSeri" }, "Seri adları (iki seri varsa)"),
+      h("input", { id: "gSeri", value: (g.seriler || []).join(", "), placeholder: "Örn. Bu yıl, Geçen yıl" }),
+      h("div", { class: "row" }, h("button", { type: "button", class: "btn", onclick: grafikVeriUygula }, "Uygula")),
+      h("div", { id: "gVeriHata", role: "alert" }));
+  }
   if (sec === "alt") {
     const a = G.icerik.alt;
     const alan = (k, label, ph) => [h("label", { for: `gAlt-${k}` }, label), h("input", { id: `gAlt-${k}`, value: a[k] || "", placeholder: ph, onchange: (e) => { a[k] = e.target.value.trim(); kaydet(); ciz("alt"); } })];
@@ -427,6 +509,18 @@ function ekAlanlar(sec) {
       alan("eposta", "E-posta", "Örn. merhaba@ornek.com"));
   }
   return null;
+}
+async function grafikVeriUygula() {
+  const { veriler, yuzde: yuzdeli, ikiSeri, atlanan } = veriAyristir($("gVeri").value, { satir: true });
+  const hata = (t) => $("gVeriHata").replaceChildren(h("p", { class: "notice err" }, t));
+  if (atlanan.length) return hata(`Şu satırlarda sayı bulunamadı: ${atlanan.slice(0, 3).join(" | ")}`);
+  if (veriler.length < 2) return hata("Grafik için en az iki satır gerekiyor.");
+  if (veriler.length > 12) return hata("En fazla 12 satır yazabilirsin.");
+  const seriler = $("gSeri").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 2);
+  const birim = $("gBirim").value.trim() || (yuzdeli ? "%" : "");
+  G.icerik.grafik = { ...G.icerik.grafik, veriler, birim, seriler: ikiSeri ? seriler : seriler.slice(0, 1) };
+  G.ornekler.delete("grafik.veriler");
+  await yenidenSirala("grafik");
 }
 async function gorselUygula(url, alt) {
   if (url && !/^https:\/\/\S+$/i.test(url)) { $("gGorselHata").replaceChildren(h("p", { class: "notice err" }, "Fotoğraf adresi https:// ile başlamalı.")); return; }
@@ -499,6 +593,23 @@ function ozetAdimi() {
       h("p", { class: "hint" }, "İş türü değişirse örnek yazılar ve Jev'in diğer seçimleri yeniden yapılır.")),
     h("h3", {}, "Tasarım yönü"),
     h("ul", { class: "kararlar" }, satir(y.ad, `${y.font.baslik} ve ${y.font.govde}`, yonOlas ?? null)),
+    o.grafik && G.icerik.grafik ? [
+      h("h3", {}, "Grafik"),
+      h("ul", { class: "kararlar" }, (() => {
+        const k = grafikKonulari(o.sektor.secilen).find((x) => x.id === (G.icerik.grafik.konu || o.grafik.secilen));
+        const olas = o.grafik.siralama?.find((x) => x.id === k?.id)?.olasilik;
+        return satir(k ? k.ad : "Kendi verin", `Konu: ${kim(o.grafik.kaynak)}. Türü veriye göre: ${parcaAdi("grafik") || "kapalı"}`, olas ?? null, !acikMi("grafik"));
+      })()),
+    ] : null,
+    h("h3", {}, "Zemin deseni"),
+    h("ul", { class: "kararlar" }, (() => {
+      const ad = aktifDesen();
+      const d = o.desen;
+      const jevin = d && d.yon === G.yon && d.secilen === ad && G.desenSecim === undefined;
+      const olas = jevin ? d.siralama?.find((x) => x.id === ad)?.olasilik : null;
+      return satir(ad ? DESENLER[ad].ad : "Desen yok", ad ? `${jevin ? kim(d.kaynak) : G.desenSecim !== undefined ? "Sen seçtin" : "Yönün deseni"}. Giriş ve çağrı zemininde` : "Sen kapattın", olas ?? null, !ad);
+    })()),
+    h("div", { class: "sektor-degis" }, h("label", { for: "oDesen" }, "Değiştir"), desenSecici("oDesen")),
     h("h3", {}, "Bölümler ve parçalar"),
     h("ul", { class: "kararlar" }, satirlar),
     kalan ? h("p", { class: "notice uyari" }, h("b", {}, `${kalan} yazı örnek metin.`), " Önizlemede sarı çizgili yazılara tıklayıp kendi bilgini yaz.") : null,
@@ -549,9 +660,9 @@ function ornekListesiniYenile() {
     kalan.length > 12 ? h("p", { class: "hint" }, `ve ${kalan.length - 12} yazı daha.`) : null));
 }
 /** Kullanıcı Jev'in otomatik kurduğu sayfada hiçbir seçimi değiştirmediyse kaynak notu bunu söyler */
-const jevSecti = () => Boolean(G.otomatik) && !G.elle.size && !G.renk && G.yon === G.yonSirasi?.siralama?.[0]?.yon;
+const jevSecti = () => Boolean(G.otomatik) && !G.elle.size && !G.renk && G.desenSecim === undefined && G.yon === G.yonSirasi?.siralama?.[0]?.yon;
 async function sayfaHtml() {
-  const r = await buildPage("", sayfaIcerigi(), garajSayfasi(G.yon, aktifSecimler()), css, { garaj: true, jevSecti: jevSecti() });
+  const r = await buildPage("", sayfaIcerigi(), garajSayfasi(G.yon, aktifSecimler(), aktifDesen()), css, { garaj: true, jevSecti: jevSecti() });
   return mutlak(kucult(r.html, $("frame").contentDocument));
 }
 async function indirTikla() {
@@ -599,13 +710,14 @@ async function otomatikSor(girdi) {
   } catch (e) {
     if (e.girdiHatasi) throw e;
     const sektor = girdi.sektor ? { secilen: girdi.sektor, siralama: [], kaynak: "kullanici" } : sektorOku(null, girdi.cumle);
-    const { icerik, ornekler } = otomatikIcerik({ marka: girdi.marka, cumle: girdi.cumle, sektor: sektor.secilen });
+    const grafik = girdi.grafik ? { secilen: girdi.grafik, siralama: [], kaynak: "kullanici" } : grafikKonuOku(null, sektor.secilen);
+    const { icerik, ornekler } = otomatikIcerik({ marka: girdi.marka, cumle: girdi.cumle, sektor: sektor.secilen, grafikKonu: grafik.secilen });
     const c = validateContent({ ...icerik, renk: "#2b44b8", renkOzel: false });
     const yon = yonSiralamasi(null, c);
     const secilen = yon.siralama[0].yon;
     const { s, secs } = hazirla(c);
     return {
-      otomatik: { marka: girdi.marka, cumle: girdi.cumle, sektor, bolumKarar: bolumKararlari({}) },
+      otomatik: { marka: girdi.marka, cumle: girdi.cumle, sektor, bolumKarar: bolumKararlari({}), grafik, desen: desenOku(null, secilen) },
       icerik, ornekler, yon, secilen, bolumler: garajSirala(garajListeleri(c, s, secs, secilen), {}),
       provider: null, model: null, uyari: `Jev'e ulaşılamadı (${e.message}); seçimler kurallara göre yapıldı.`,
     };
@@ -618,6 +730,7 @@ async function otomatikKur(girdi) {
   durum("Jev sayfanı kuruyor…");
   const j = await otomatikSor(g);
   const kapali = new Set(KARAR_BOLUMLERI.filter((sec) => j.otomatik.bolumKarar[sec] && !j.otomatik.bolumKarar[sec].girsin));
+  if (j.otomatik.desen) j.otomatik.desen.yon = j.secilen; // Jev deseni bu yön için seçti
   Object.assign(G, {
     bilgi: { marka: g.marka, sektor: j.otomatik.sektor.secilen, baslik: j.icerik.giris.baslik },
     otomatik: j.otomatik,
@@ -630,6 +743,7 @@ async function otomatikKur(girdi) {
     secimler: {},
     elle: new Set(),
     renk: null,
+    desenSecim: undefined,
     adim: 0,
   });
   if (!css) css = await cssYukle();

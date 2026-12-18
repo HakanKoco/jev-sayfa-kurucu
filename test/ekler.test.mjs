@@ -74,12 +74,17 @@ const tek = validateContent({ ...temel, grafik: { ...temel.grafik, veriler: teme
 const st = contentStats(tek);
 const ikili = grafikler.filter((e) => e.grafik.seri === 2);
 assert.ok(ikili.every((e) => uygun(e, "grafik", tek, st) !== true));
-assert.ok(grafikler.filter((e) => e.grafik.seri === 1).every((e) => uygun(e, "grafik", tek, st) === true));
+// tek serili zaman sırası: pay grafikleri ve radar elenir (tür verinin biçimine uymalı), diğer tek serililer uygun
+for (const e of grafikler.filter((x) => x.grafik.seri === 1)) {
+  const beklenen = !(e.grafik.pay || e.grafik.tur === "radar");
+  assert.equal(uygun(e, "grafik", tek, st) === true, beklenen, `${e.id}: ${uygun(e, "grafik", tek, st)}`);
+}
 const pay = validateContent({ ...temel, grafik: { baslik: "Satış payı", birim: "%", veriler: [{ etiket: "Filtre", deger: 45 }, { etiket: "Espresso", deger: 35 }, { etiket: "Çay", deger: 20 }] } });
 const sp = contentStats(pay);
 assert.equal(sp.grafik.payGibi, true);
 const enIyi = havuzu("grafik").filter((x) => uygun(x, "grafik", pay, sp) === true).sort((a, b) => puan(b, "grafik", "sakin", pay, sp) - puan(a, "grafik", "sakin", pay, sp))[0];
 assert.ok(enIyi.grafik?.pay, `pay verisinde en iyi aday pasta/halka olmalı: ${enIyi.id}`);
+assert.ok(havuzu("grafik").filter((x) => uygun(x, "grafik", pay, sp) === true).every((x) => !["line", "sparkline"].includes(x.grafik?.tur)), "pay verisinde çizgi aday olmaz");
 const zamanEnIyi = havuzu("grafik").filter((x) => uygun(x, "grafik", tek, st) === true).sort((a, b) => puan(b, "grafik", "teknik", tek, st) - puan(a, "grafik", "teknik", tek, st))[0];
 assert.ok(["line", "sparkline"].includes(zamanEnIyi.grafik?.tur), `zaman serisinde çizgi: ${zamanEnIyi.id}`);
 // tarifler Jev'e farklı gitmeli
@@ -94,7 +99,9 @@ const d = desenUrl("leaf", "#2b44b8", 0.2);
 assert.match(d, /%232b44b8/);
 assert.match(d, /0\.2/);
 const rd = await buildPage(BASE, c, { yon: "dogal", bloklar: [{ anahtar: "a", bolum: "ayirici", id: "hyperui-ayirici-1", desen: "leaf" }] }, CSS);
-assert.match(rd.html, /data-desen="leaf" style="background-image:url\(/);
+assert.match(rd.html, /data-desen="leaf"/);
+assert.match(rd.html, /\[data-desen="leaf"\][^{]*\{background-image:url\(/, "desen CSS kuralı bir kez yazılır");
+assert.equal(rd.html.split("data:image/svg+xml").length - 1, 1, "desen sayfada bir kez");
 assert.match(rd.html, /Hero Patterns/);
 n++;
 

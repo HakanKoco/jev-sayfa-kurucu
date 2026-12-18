@@ -45,13 +45,13 @@ export function grafikIpucu(c) {
     return {
       grafik_sutun: "Kısa etiketli (en çok 14 harf) az sayıda değerde. JavaScript'siz, en sade seçenek.",
       grafik_cubuk: "Etiketler uzunsa. JavaScript'siz, en sade seçenek.",
-      grafik_alan: "En az 3 değer ve zaman sırası (ay, yıl) olduğunda. JavaScript'siz.",
+      grafik_alan: "Yalnızca zaman sırasında (ay, yıl, gün, saat); en az 3 değer. JavaScript'siz.",
     }[c.id] || "";
   }
   const p = [];
-  if (m.pay) p.push("Değerler bir bütünün payıysa (birim % ya da toplamı 100); en çok 8 dilim");
-  else if (m.tur === "line" || m.tur === "sparkline") p.push("Etiketler ay, yıl ya da gün gibi bir zaman sırasıysa");
-  else if (m.tur === "radar") p.push("Birkaç ölçütün karşılaştırılmasında; en az 3 ölçüt");
+  if (m.pay) p.push("Yalnızca değerler bir bütünün payıysa (toplamı 100); en çok 8 dilim");
+  else if (m.tur === "line" || m.tur === "sparkline") p.push("Yalnızca etiketler zaman sırasıysa (ay, yıl, gün, saat)");
+  else if (m.tur === "radar") p.push("Birkaç ölçütü karşılaştırırken; en az 3 ölçüt, zaman sırası olmamalı");
   else if (m.secenek?.yatay) p.push("Etiketler uzunsa (14 harften uzun)");
   else if (m.tur === "bar" || m.tur === "combo") p.push("Kısa etiketli değerleri karşılaştırırken");
   if (m.seri === 2) p.push(m.hedef ? "bir hedef serisi de verildiğinde" : "iki seri (ör. bu yıl ve geçen yıl) verildiğinde");

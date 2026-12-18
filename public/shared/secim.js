@@ -74,8 +74,13 @@ export function uygun(c, sec, content, s) {
   if (sec === "grafik") {
     if (c.id === "grafik_sutun" && s.grafik.enUzunEtiket > 14) return "etiketler sütun altına sığmayacak kadar uzun";
     if (c.id === "grafik_alan" && s.grafik.sayi < 3) return "alan grafiği için en az 3 değer gerekiyor";
+    if (c.id === "grafik_alan" && !s.grafik.zamanSerisi) return "alan grafiği zaman sırası (ay, yıl, gün, saat) ister";
     const m = c.grafik;
     if (m) {
+      // Grafik türünü verinin biçimi belirler: pay dağılımı halka/pasta, zaman sırası çizgi; uymayan tür hiç aday olmaz
+      if (m.pay && !s.grafik.payGibi) return "pay grafiği değerlerin bir bütünün payı olmasını ister (toplam 100)";
+      if ((m.tur === "line" || m.tur === "sparkline") && !s.grafik.zamanSerisi) return "çizgi grafiği zaman sırası (ay, yıl, gün, saat) ister";
+      if (m.tur === "radar" && s.grafik.zamanSerisi) return "radar ölçütleri karşılaştırır, zaman sırası için uygun değil";
       if (m.seri === 2 && !s.grafik.ikiSeri) return "iki seri (karşılaştırma ya da hedef) gerekiyor";
       if (m.pay && s.grafik.sayi > 8) return "8'den fazla dilim okunmaz";
       if (m.tur === "radar" && s.grafik.sayi < 3) return "radar için en az 3 değer gerekiyor";
@@ -182,7 +187,7 @@ export function buildState(c) {
     ozellikler: c.ozellikler ? c.ozellikler.liste.map((x) => x.baslik) : undefined,
     adimlar: c.adimlar ? c.adimlar.liste.map((x) => x.baslik) : undefined,
     rakamlar: c.rakamlar ? c.rakamlar.liste.map((x) => `${x.deger} ${x.etiket}`) : undefined,
-    grafik: c.grafik ? { baslik: c.grafik.baslik, veriler: c.grafik.veriler.map((x) => `${x.etiket}: ${x.deger}`) } : undefined,
+    grafik: c.grafik ? { baslik: c.grafik.baslik, birim: c.grafik.birim || undefined, seriler: c.grafik.seriler?.length ? c.grafik.seriler : undefined, veriler: c.grafik.veriler.map((x) => `${x.etiket}: ${x.deger}${Number.isFinite(x.deger2) ? ` / ${x.deger2}` : ""}`) } : undefined,
     fiyatlar: c.fiyatlar ? c.fiyatlar.liste.map((x) => `${x.ad} ${x.fiyat}${x.donem}`) : undefined,
     sss: c.sss ? c.sss.liste.map((x) => x.soru) : undefined,
     galeri: c.galeri ? c.galeri.liste.map((x) => x.aciklama || "fotoğraf") : undefined,
@@ -437,9 +442,9 @@ export function yonSiralamasi(ans, content) {
   return { siralama: sira.map((yon) => ({ yon, olasilik: null })), kaynak: r ? "jev" : "kural" };
 }
 /** Garajdaki seçimlerden sayfa: zeminler yönün ritmine göre dağıtılır */
-export function garajSayfasi(yon, secimler) {
+export function garajSayfasi(yon, secimler, desen = null) {
   const picks = Object.fromEntries(Object.entries(secimler).map(([sec, id]) => [sec, { id }]));
-  return { yon, picks, zeminler: zeminDagit(yon, picks) };
+  return { yon, picks, zeminler: zeminDagit(yon, picks), desen };
 }
 /** Garajın ilk seçimleri: her bölümde Jev'in ilk sırası; aynı düzen arka arkaya gelirse sıradaki aday */
 export function garajVarsayilan(siralar) {
