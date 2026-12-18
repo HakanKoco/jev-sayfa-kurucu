@@ -214,6 +214,24 @@ $("geriAl").addEventListener("click", async () => {
   havuzCiz();
 });
 
+// yeni tuval: iki tıklamayla (yanlışlıkla silinmesin)
+let temizleOnay = false;
+$("temizle").addEventListener("click", async (e) => {
+  if (!temizleOnay) {
+    temizleOnay = true;
+    e.target.textContent = "Her şey silinsin mi? Tekrar tıkla";
+    setTimeout(() => { temizleOnay = false; e.target.textContent = "Yeni tuval"; }, 5000);
+    return;
+  }
+  temizleOnay = false;
+  e.target.textContent = "Yeni tuval";
+  Object.assign(S, { durum: yeniDurum({ marka: S.durum.marka, is: S.durum.is }), gecmis: [], geri: [], secili: null, kategori: null });
+  kaydet();
+  gecmisCiz();
+  await ciz();
+  havuzCiz();
+});
+
 // site bilgisi
 function siteOzeti() { $("siteOzet").textContent = `Site: ${S.durum.marka}${S.durum.is ? ` · ${S.durum.is.slice(0, 40)}` : ""}`; }
 $("sMarka").addEventListener("change", async (e) => { S.durum.marka = e.target.value.trim() || "Sitem"; siteOzeti(); kaydet(); await ciz(); });

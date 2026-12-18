@@ -170,6 +170,15 @@ try {
   await m.setViewportSize({ width: 950, height: 900 });
   assert.ok(await m.locator(".sahne").isVisible(), "orta genişlikte önizleme görünür");
   console.log("  ✓ kaldığı yerden devam, dar ekran");
+  // yeni tuval: iki tıklamayla boşalır, site bilgisi kalır
+  await p.click("#temizle");
+  assert.match(await p.textContent("#temizle"), /Tekrar tıkla/);
+  await p.click("#temizle");
+  await p.waitForFunction(() => !document.getElementById("bosTuval").hidden);
+  const bos = await kayit(p);
+  assert.equal(bos.durum.bloklar.length, 0);
+  assert.equal(bos.durum.marka, "Moda Kahve");
+  console.log("  ✓ yeni tuval");
   assert.deepEqual(errors, [], "konsol hatası yok");
   console.log("tuval e2e: geçti");
 } finally {
