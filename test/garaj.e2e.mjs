@@ -69,6 +69,8 @@ try {
   // Jev'in aldığı bölümler sayfada, almadıkları yok
   const sayfadaki = await p.evaluate(() => [...document.querySelector("#frame").contentDocument.querySelectorAll("body > section[id], body > header[id], body > footer[id], body > *[id]")].map((e) => e.id));
   for (const [sec, k] of Object.entries(kayit0.otomatik.bolumKarar)) assert.equal(sayfadaki.includes(sec), k.girsin, `${sec}: ${JSON.stringify(k)}`);
+  const kirik = await p.evaluate(() => { const d = document.querySelector("#frame").contentDocument; return [...d.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")).filter((h) => h !== "#" && !d.getElementById(h.slice(1))); });
+  assert.deepEqual(kirik, [], "sayfada olmayan bölüme bağlantı kalmamalı");
   await p.screenshot({ path: path.join(out, "garaj-otomatik.png") });
   const [dl0] = await Promise.all([p.waitForEvent("download"), p.locator("#adim").getByRole("button", { name: "HTML indir" }).click()]);
   const file0 = fs.readFileSync(await dl0.path(), "utf8");
@@ -148,6 +150,13 @@ try {
   assert.equal(await fiyatVar(), !once);
   if (once) await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").check());
   assert.ok(await fiyatVar());
+  // Adımlar kapatılınca ona giden düğme de kalkar
+  const adimAdimi = await p.evaluate(() => [...document.querySelectorAll("#ray button")].findIndex((b) => /Adımlar/.test(b.textContent)));
+  await p.locator("#ray button").nth(adimAdimi).click();
+  if (await p.getByLabel("Bu bölüm sayfada olsun").isChecked()) await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").uncheck());
+  const kirik2 = await p.evaluate(() => { const d = document.querySelector("#frame").contentDocument; return [...d.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")).filter((h) => h !== "#" && !d.getElementById(h.slice(1))); });
+  assert.deepEqual(kirik2, [], "kapatılan bölüme bağlantı kalmamalı");
+  await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").check());
   console.log("  ✓ bölüm aç-kapa");
 
   // 7. Bitir: örnek metin uyarısı, tıklayınca önizlemede o yazıya gider; indirme

@@ -207,3 +207,25 @@ export function ornekYollari(icerik) {
   const genel = /^(menu|dugme|alt\.baglantilar)\.|\.(birincil|ikincil|dugme)\.etiket$/;
   return yollar.filter((y) => !["giris.baslik", "alt.metin"].includes(y) && !genel.test(y));
 }
+
+/**
+ * Sayfada olmayan bölüme giden bağlantıları onarır (ör. "Paket sipariş" → #adimlar, bölüm kapalıyken).
+ * Menü ve alt bilgi bağlantılarından çıkarılır, ikincil düğme kaldırılır; diğer düğmeler açıksa çağrıya, değilse "#"e gider.
+ * @param {object} raw  kapatılan bölümleri null yapılmış ham içerik (yerinde değiştirilir)
+ */
+export function baglantilariOnar(raw) {
+  const var_ = (id) => ["ust", "giris", "alt"].includes(id) || Boolean(raw[id]);
+  const kirik = (adres) => typeof adres === "string" && /^#[a-z]+$/.test(adres) && !var_(adres.slice(1));
+  const yedek = () => (var_("cagri") ? "#cagri" : "#");
+  for (const k of ["menu"]) if (Array.isArray(raw[k])) raw[k] = raw[k].filter((b) => !kirik(b?.adres));
+  if (raw.alt?.baglantilar) raw.alt.baglantilar = raw.alt.baglantilar.filter((b) => !kirik(b?.adres));
+  if (raw.dugme && kirik(raw.dugme.adres)) raw.dugme = { ...raw.dugme, adres: yedek() };
+  for (const bolum of ["giris", "cagri"]) {
+    const b = raw[bolum];
+    if (!b) continue;
+    if (b.ikincil && kirik(b.ikincil.adres)) b.ikincil = null;
+    if (b.birincil && kirik(b.birincil.adres)) b.birincil = { ...b.birincil, adres: bolum === "cagri" ? "#" : yedek() };
+  }
+  if (raw.fiyatlar?.liste) for (const p of raw.fiyatlar.liste) if (p.dugme && kirik(p.dugme.adres)) p.dugme = { ...p.dugme, adres: "#" };
+  return raw;
+}

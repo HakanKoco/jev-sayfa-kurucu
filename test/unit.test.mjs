@@ -5,7 +5,7 @@ import { validateContent, contentStats, safeHref, safeImage, parseNum, ContentEr
 import { HAVUZ } from "../public/shared/havuz.js";
 import { YONLER, YON_ADLARI, yonCss, fontUrl, parlaklik } from "../public/shared/yonler.js";
 import { byId, uygun, kisaListe, buildState, yonSorusu, bolumSorulari, ucYon, sayfaKur, ritimDuzelt, zeminDagit, ozgunlukPuani, elestirmenSorusu, elestirmenOku, kuralYonleri, hazirla, listeler, tarif, yerlesimImzasi, garajAdaylari, garajListeleri, garajSorulari, garajSirala, yonSiralamasi, garajVarsayilan, garajSayfasi } from "../public/shared/secim.js";
-import { SEKTORLER, sablonIcerik, ornekYollari, BASTA_KAPALI } from "../public/shared/sablonlar.js";
+import { SEKTORLER, sablonIcerik, ornekYollari, BASTA_KAPALI, baglantilariOnar } from "../public/shared/sablonlar.js";
 import { doldur } from "../public/shared/doldur.js";
 import { parseHTML } from "linkedom";
 import { PRESETS } from "../public/shared/presets.js";
@@ -279,6 +279,28 @@ t("otomatik: sektör, bölüm ve girdi soruları; cevaplar okunur, yoksa kuralla
   assert.match(otomatikGirdi({ marka: "Ad", cumle: "kısa" }).hata, /cümleyle/);
   assert.deepEqual(otomatikGirdi({ marka: "  Mavi   Çizgi ", cumle: "Futbol   okulu işletiyoruz.", sektor: "spor" }), { marka: "Mavi Çizgi", cumle: "Futbol okulu işletiyoruz.", sektor: "spor" });
   assert.equal(otomatikGirdi({ marka: "Ad", cumle: "Futbol okulu işletiyoruz.", sektor: "uydurma" }).sektor, null);
+});
+
+t("kapalı bölüme giden bağlantılar onarılır", () => {
+  const { icerik } = sablonIcerik({ marka: "Moda", sektor: "kafe", baslik: "B" });
+  const raw = structuredClone(icerik);
+  raw.adimlar = null; // "Paket sipariş" → #adimlar
+  raw.sss = null; // menüde "Sık sorulanlar"
+  baglantilariOnar(raw);
+  assert.equal(raw.giris.ikincil, null, "kapalı bölüme giden ikincil düğme kalkar");
+  assert.equal(raw.giris.birincil.adres, "#ozellikler", "açık bölüme gidenler aynı kalır");
+  assert.ok(!raw.menu.some((b) => b.adres === "#sss"));
+  assert.ok(!raw.alt.baglantilar.some((b) => b.adres === "#sss"));
+  const c = validateContent({ ...raw, renk: "#2b44b8" });
+  const hedefler = JSON.stringify(c).match(/"#[a-z]+"/g).map((x) => x.slice(2, -1));
+  assert.ok(hedefler.every((h) => ["ust", "giris", "alt"].includes(h) || c[h]), hedefler.join());
+  // çağrı kapalıysa düğmeler "#"e gider
+  const r2 = structuredClone(icerik);
+  r2.ozellikler = null;
+  r2.cagri = null;
+  baglantilariOnar(r2);
+  assert.equal(r2.giris.birincil.adres, "#");
+  assert.equal(r2.dugme.adres, "#");
 });
 
 console.log(`\nbirim: ${n} test geçti`);

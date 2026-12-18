@@ -7,7 +7,7 @@ import { validateContent, ContentError, SECTION_LABEL } from "/shared/content.js
 import { byId, tarif, garajSayfasi, garajVarsayilan, garajListeleri, garajSirala, yonSiralamasi, hazirla } from "/shared/secim.js";
 import { YONLER, YON_ADLARI } from "/shared/yonler.js";
 import { buildPage } from "/shared/render.js";
-import { SEKTORLER, SEKTOR, BASTA_KAPALI, GARAJ_BOLUMLERI } from "/shared/sablonlar.js";
+import { SEKTORLER, SEKTOR, BASTA_KAPALI, GARAJ_BOLUMLERI, baglantilariOnar } from "/shared/sablonlar.js";
 import { KARAR_BOLUMLERI, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi } from "/shared/otomatik.js";
 import { cerceveYerlesimi, kucult, mutlak, dosyaAdi, indir, sekmedeAc, cssYukle, kisaKaynak } from "/assets/sayfa-araclari.js";
 
@@ -85,9 +85,9 @@ function yukle() {
 const tamIcerik = () => validateContent({ ...G.icerik, renk: G.renk || "#2b44b8", renkOzel: Boolean(G.renk) });
 /** Sayfada görünen içerik: kapatılan bölümler çıkarılır */
 function sayfaIcerigi() {
-  const raw = { ...G.icerik, renk: G.renk || "#2b44b8", renkOzel: Boolean(G.renk) };
+  const raw = structuredClone({ ...G.icerik, renk: G.renk || "#2b44b8", renkOzel: Boolean(G.renk) });
   for (const s of G.kapali) raw[s] = null;
-  return validateContent(raw);
+  return validateContent(baglantilariOnar(raw)); // kapalı bölüme giden bağlantı kalmasın
 }
 const varMi = (sec) => CEKIRDEK.includes(sec) || Boolean(G.icerik?.[sec]);
 const acikMi = (sec) => varMi(sec) && !G.kapali.has(sec);
@@ -558,9 +558,9 @@ async function indirTikla() {
   indir(await sayfaHtml(), dosyaAdi(G.icerik.marka));
 }
 function gelismisIcerigi() {
-  const raw = { ...G.icerik, renk: G.renk || "#2b44b8", renkOzel: Boolean(G.renk) };
+  const raw = structuredClone({ ...G.icerik, renk: G.renk || "#2b44b8", renkOzel: Boolean(G.renk) });
   for (const s of G.kapali) delete raw[s];
-  return raw;
+  return baglantilariOnar(raw);
 }
 function gelismiseGec(ev) {
   ev?.preventDefault?.();
