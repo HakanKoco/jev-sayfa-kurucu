@@ -8,8 +8,8 @@
 .baslangic h1 { font: 600 30px/1.15 var(--baslik); margin: 0; letter-spacing: -.005em; }
 .baslangic .giris-metni { color: var(--soluk); margin: 4px 0 18px; max-width: 56ch; }
 .baslangic label, .baslangic legend { font-weight: 600; font-size: 14px; margin-top: 10px; }
-.baslangic input:not([type="radio"]) { border: 1px solid var(--cizgi); border-radius: 6px; padding: 10px 12px; background: var(--yuzey); width: 100%; font-size: 16px; }
-.baslangic input:not([type="radio"]):focus { border-color: var(--vurgu); outline: 2px solid color-mix(in oklab, var(--vurgu), transparent 70%); outline-offset: 0; }
+.baslangic input:not([type="radio"]), .baslangic textarea { border: 1px solid var(--cizgi); border-radius: 6px; padding: 10px 12px; background: var(--yuzey); width: 100%; font-size: 16px; font-family: inherit; line-height: 1.45; resize: vertical; }
+.baslangic input:not([type="radio"]):focus, .baslangic textarea:focus { border-color: var(--vurgu); outline: 2px solid color-mix(in oklab, var(--vurgu), transparent 70%); outline-offset: 0; }
 .baslangic fieldset { border: 0; padding: 0; margin: 6px 0 0; min-width: 0; }
 .sektorler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .sektor { cursor: pointer; margin: 0 !important; font-weight: 400 !important; }
@@ -127,3 +127,13 @@
   .garaj-sayfasi .brand { min-width: 0; }
   .garaj-sayfasi .brand b { overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Otomatik kurulumun özeti: Jev'in kararları */
+.kararlar { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; gap: 2px; }
+.kararlar li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--cizgi); font-size: 14px; }
+.kararlar li .ne small { display: block; color: var(--soluk); font-size: 12.5px; }
+.kararlar li.yok .ne b { color: var(--soluk); font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1px; }
+.kararlar .oran { justify-self: end; }
+.sektor-degis { display: grid; gap: 4px; margin: 4px 0 14px; }
+.sektor-degis select { border: 1px solid var(--cizgi); border-radius: 6px; padding: 8px 10px; background: var(--yuzey); font: inherit; }
+.bitir-dugmeler.ozet { margin-top: 6px; }

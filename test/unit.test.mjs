@@ -9,6 +9,7 @@ import { SEKTORLER, sablonIcerik, ornekYollari, BASTA_KAPALI } from "../public/s
 import { doldur } from "../public/shared/doldur.js";
 import { parseHTML } from "linkedom";
 import { PRESETS } from "../public/shared/presets.js";
+import { KARAR_BOLUMLERI, sektorSorusu, bolumKararSorulari, sektorOku, kuralSektor, bolumKararlari, otomatikIcerik, otomatikGirdi } from "../public/shared/otomatik.js";
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log(`  ✓ ${name}`); };
@@ -237,6 +238,47 @@ t("garaj sıralaması: Jev'e farklı tarifli en fazla 12 aday; cevaba göre sır
   assert.equal(Object.keys(v).length, Object.keys(r).length);
   const sf = garajSayfasi("teknik", v);
   assert.equal(sf.zeminler.ust, "a");
+});
+
+t("otomatik: sektör, bölüm ve girdi soruları; cevaplar okunur, yoksa kurallar", () => {
+  const sq = sektorSorusu().sektor;
+  assert.equal(sq.type, "choice");
+  assert.deepEqual(Object.keys(sq.criteria), SEKTORLER.map((s) => s.id));
+  const bq = bolumKararSorulari();
+  assert.deepEqual(Object.keys(bq), KARAR_BOLUMLERI.map((s) => `b_${s}`));
+  assert.ok(Object.values(bq).every((q) => Object.keys(q.criteria).join() === "girsin,girmesin"));
+  // Jev'in olasılıkları sektör sırasını belirler
+  const so = sektorOku(ch("spor", 0.7, { spor: 0.7, egitim: 0.2, diger: 0.1 }), "x");
+  assert.equal(so.secilen, "spor");
+  assert.equal(so.kaynak, "jev");
+  assert.deepEqual(so.siralama.slice(0, 2).map((x) => x.id), ["spor", "egitim"]);
+  assert.equal(so.siralama.length, SEKTORLER.length);
+  // cevap yoksa cümledeki kelimeler; hiçbiri uymazsa "diger"
+  assert.equal(sektorOku(null, "Kadıköy'de üçüncü dalga kahve dükkânı ve fırın").secilen, "kafe");
+  assert.equal(kuralSektor("Samsun'da çocuklara futbol antrenmanı veren spor kulübü"), "spor");
+  assert.equal(kuralSektor("Çok güzel şeyler yapıyoruz"), "diger");
+  assert.equal(sektorOku(ch("yok-boyle"), "kahve").kaynak, "kural", "geçersiz seçenek okunmaz");
+  // bölüm kararları: girsin olasılığı 0.5 ve üstü
+  const bk = bolumKararlari({ b_fiyatlar: ch("girmesin", 0.8, { girsin: 0.2, girmesin: 0.8 }), b_sss: ch("girsin", 0.6, { girsin: 0.6, girmesin: 0.4 }), b_rakamlar: ch("girsin", 0.9) });
+  assert.deepEqual(bk.fiyatlar, { girsin: false, olasilik: 0.2, kaynak: "jev" });
+  assert.deepEqual(bk.sss, { girsin: true, olasilik: 0.6, kaynak: "jev" });
+  assert.deepEqual(bk.rakamlar, { girsin: true, olasilik: null, kaynak: "jev" }, "olasılıksız cevapta seçilen değer");
+  assert.deepEqual(bk.adimlar, { girsin: true, olasilik: null, kaynak: "kural" });
+  const kural = bolumKararlari({});
+  assert.deepEqual(KARAR_BOLUMLERI.filter((s) => !kural[s].girsin), BASTA_KAPALI, "kural: sayı ve fiyat bölümleri kapalı");
+  // içerik: kullanıcının cümlesi giriş açıklaması, başlık sektörün örneği ve örnek olarak işaretli
+  const { icerik, ornekler } = otomatikIcerik({ marka: "Mavi Çizgi", cumle: "Samsun'da çocuklara futbol eğitimi veriyoruz.", sektor: "spor" });
+  assert.equal(icerik.giris.metin, "Samsun'da çocuklara futbol eğitimi veriyoruz.");
+  assert.equal(icerik.giris.baslik, SEKTORLER.find((s) => s.id === "spor").ornekBaslik);
+  assert.ok(ornekler.includes("giris.baslik"));
+  assert.ok(!ornekler.includes("giris.metin"), "kullanıcının cümlesi örnek sayılmaz");
+  assert.equal(icerik.marka, "Mavi Çizgi");
+  assert.doesNotThrow(() => validateContent({ ...icerik, renk: "#2b44b8" }));
+  // girdi
+  assert.match(otomatikGirdi({ marka: "", cumle: "uzun bir cümle" }).hata, /adı/);
+  assert.match(otomatikGirdi({ marka: "Ad", cumle: "kısa" }).hata, /cümleyle/);
+  assert.deepEqual(otomatikGirdi({ marka: "  Mavi   Çizgi ", cumle: "Futbol   okulu işletiyoruz.", sektor: "spor" }), { marka: "Mavi Çizgi", cumle: "Futbol okulu işletiyoruz.", sektor: "spor" });
+  assert.equal(otomatikGirdi({ marka: "Ad", cumle: "Futbol okulu işletiyoruz.", sektor: "uydurma" }).sektor, null);
 });
 
 console.log(`\nbirim: ${n} test geçti`);

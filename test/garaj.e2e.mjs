@@ -1,5 +1,6 @@
-// Garajın tarayıcı testi: üç soru → Jev yönleri sıralar → yön ve parça seçimi canlı değişir → önizlemede yazı düzeltme
-// → örnek metin uyarısı → indirme → Gelişmiş'e aktarma. Sahte Jev ile, ağsız çalışır.
+// Garajın tarayıcı testi: ad + tek cümle → Jev sayfayı kendisi kurar (sektör, bölümler, yön, parçalar) → indirme →
+// garajda düzeltme: yön ve parça seçimi canlı değişir → önizlemede yazı düzeltme → örnek metin uyarısı → indirme →
+// Gelişmiş'e aktarma. Sahte Jev ile, ağsız çalışır.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -36,19 +37,50 @@ try {
   await yonlendir(p);
   await p.goto(B);
 
-  // 1. Üç soru: eksik bırakınca anlaşılır uyarı
+  // 1. Ad + tek cümle: eksik bırakınca anlaşılır uyarı
   await p.click("#bGir");
   assert.match(await p.textContent("#bHata"), /Sitenin adını yaz/);
   await p.fill("#bMarka", "Mavi Çizgi Futbol Okulu");
-  await p.getByText("Spor kulübü, salon ya da okul").click();
-  assert.match(await p.getAttribute("#bBaslikGir", "placeholder"), /Sahaya çıkmak/);
-  await p.fill("#bBaslikGir", "Topla tanışan her çocuk sahada bir yer bulur");
+  await p.fill("#bCumle", "kısa");
+  await p.click("#bGir");
+  assert.match(await p.textContent("#bHata"), /bir cümleyle anlat/);
+  const CUMLE = "Samsun'da 6–14 yaş çocuklara lisanslı antrenörlerle futbol eğitimi veren spor kulübüyüz.";
+  await p.fill("#bCumle", CUMLE);
   await yenilendi(p, () => p.click("#bGir"));
-  await cerceve(p).getByText("Topla tanışan her çocuk sahada bir yer bulur").waitFor();
-  assert.equal(jev.requests.length, 2, "yön ve bölüm sıralaması için iki Jev isteği");
-  console.log("  ✓ üç soru ve Jev sıralaması");
+  await cerceve(p).getByText(CUMLE).waitFor();
+  assert.equal(jev.requests.length, 2, "karar soruları ve parçalar için iki Jev isteği");
+  assert.deepEqual(jev.requests[0].state, { marka: "Mavi Çizgi Futbol Okulu", is: CUMLE });
+  console.log("  ✓ ad ve tek cümleyle Jev sayfayı kurar");
 
-  // 2. Yön adımı: sekiz yön, Jev'in olasılığıyla sıralı; tıklayınca sayfa değişir
+  // 2. Jev'in sayfası: kararlar ve olasılıklar; sayfa hiçbir seçim yapılmadan indirilebilir
+  assert.match(await p.textContent(".adim h2"), /Jev sayfanı kurdu/);
+  assert.match(await p.textContent("#ray"), /Jev'in sayfası/);
+  const ozet = await p.textContent("#adim");
+  assert.match(ozet, /Spor kulübü, salon ya da okul/, "sektörü Jev seçti");
+  assert.match(ozet, /Jev seçti/);
+  assert.match(ozet, /Tasarım yönü/);
+  assert.match(ozet, /Özellikler/);
+  assert.ok(await p.locator(".kararlar .oran").count() >= 4, "olasılıklar görünür");
+  assert.match(ozet, /yazı örnek metin/);
+  const yonJev = await yonu(p);
+  const kayit0 = await p.evaluate(() => JSON.parse(localStorage.getItem("jev-garaj-v1")));
+  assert.equal(kayit0.otomatik.sektor.secilen, "spor");
+  assert.equal(kayit0.yon, kayit0.yonSirasi.siralama[0].yon, "Jev'in ilk yönü");
+  // Jev'in aldığı bölümler sayfada, almadıkları yok
+  const sayfadaki = await p.evaluate(() => [...document.querySelector("#frame").contentDocument.querySelectorAll("body > section[id], body > header[id], body > footer[id], body > *[id]")].map((e) => e.id));
+  for (const [sec, k] of Object.entries(kayit0.otomatik.bolumKarar)) assert.equal(sayfadaki.includes(sec), k.girsin, `${sec}: ${JSON.stringify(k)}`);
+  await p.screenshot({ path: path.join(out, "garaj-otomatik.png") });
+  const [dl0] = await Promise.all([p.waitForEvent("download"), p.locator("#adim").getByRole("button", { name: "HTML indir" }).click()]);
+  const file0 = fs.readFileSync(await dl0.path(), "utf8");
+  assert.match(file0, /Bütün seçimleri Jev \(System One\) yaptı/);
+  assert.match(file0, new RegExp(`<body data-yon="${yonJev}">`));
+  console.log("  ✓ Jev'in sayfası: kararlar, olasılıklar, doğrudan indirme");
+
+  // garajda düzelt → yön adımı
+  await p.click("#ileri");
+  assert.match(await p.textContent(".adim h2"), /Tasarım yönü/);
+
+  // 3. Yön adımı: sekiz yön, Jev'in olasılığıyla sıralı; tıklayınca sayfa değişir
   assert.equal(await p.locator(".yon-kart").count(), 8);
   assert.equal(await p.locator('.yon-kart[aria-pressed="true"]').count(), 1);
   assert.equal(await p.locator(".yon-kart").first().getAttribute("aria-pressed"), "true", "Jev'in ilk tercihi seçili gelir");
@@ -66,7 +98,7 @@ try {
   assert.equal(marka, await p.locator(".renk").nth(3).getAttribute("title"));
   console.log("  ✓ yön ve renk canlı değişir");
 
-  // 3. Bölüm adımı: ilk 6 parça, olasılık sıralı; tıklayınca önizleme değişir; daha fazla
+  // 4. Bölüm adımı: ilk 6 parça, olasılık sıralı; tıklayınca önizleme değişir; daha fazla
   await p.click("#ileri"); // üst menü
   await p.click("#ileri"); // giriş
   assert.match(await p.textContent(".adim h2"), /Giriş/);
@@ -86,7 +118,7 @@ try {
   }
   console.log("  ✓ parça seçimi canlı değişir");
 
-  // 4. Önizlemede yazıya tıklayıp düzeltme; örnek işareti kalkar
+  // 5. Önizlemede yazıya tıklayıp düzeltme; örnek işareti kalkar
   const ilkOzellik = cerceve(p).locator('[data-alan="ozellikler.liste.0.baslik"]');
   assert.equal(await ilkOzellik.getAttribute("data-ornek"), "", "örnek metin işaretli");
   await ilkOzellik.click();
@@ -106,15 +138,19 @@ try {
   assert.equal(await dugme.textContent(), "Deneme antrenmanı ayırt");
   console.log("  ✓ önizlemede yazı düzeltme");
 
-  // 5. Kapalı bölümü açma: fiyatlar örnek fiyatlarla gelir
+  // 6. Bölüm aç-kapa: Jev'in kararı yazar; kullanıcı değiştirebilir
   const fiyatAdimi = await p.evaluate(() => [...document.querySelectorAll("#ray button")].findIndex((b) => /Fiyatlar/.test(b.textContent)));
   await p.locator("#ray button").nth(fiyatAdimi).click();
-  assert.equal(await p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.getElementById("fiyatlar"))), false, "fiyatlar başta kapalı");
-  await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").check());
-  assert.ok(await p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.getElementById("fiyatlar"))));
-  console.log("  ✓ kapalı bölümü açma");
+  assert.match(await p.textContent("#adim"), /Jev bu bölümü sayfaya (aldı|almadı) \(girsin olasılığı %\d+\)/);
+  const fiyatVar = () => p.evaluate(() => Boolean(document.querySelector("#frame").contentDocument.getElementById("fiyatlar")));
+  const once = await fiyatVar();
+  await yenilendi(p, () => (once ? p.getByLabel("Bu bölüm sayfada olsun").uncheck() : p.getByLabel("Bu bölüm sayfada olsun").check()));
+  assert.equal(await fiyatVar(), !once);
+  if (once) await yenilendi(p, () => p.getByLabel("Bu bölüm sayfada olsun").check());
+  assert.ok(await fiyatVar());
+  console.log("  ✓ bölüm aç-kapa");
 
-  // 6. Bitir: örnek metin uyarısı, tıklayınca önizlemede o yazıya gider; indirme
+  // 7. Bitir: örnek metin uyarısı, tıklayınca önizlemede o yazıya gider; indirme
   const bitir = await p.locator("#ray button").count();
   await p.locator("#ray button").nth(bitir - 1).click();
   assert.match(await p.textContent("#ornekler"), /yazı hâlâ örnek metin/);
@@ -128,11 +164,11 @@ try {
   assert.match(file, /Deneme antrenmanı ayırt/);
   assert.match(file, new RegExp(`<body data-yon="${yeniYon}">`));
   assert.doesNotMatch(file, /data-alan|contenteditable|data-ornek/, "indirilen sayfada düzenleme izi olmamalı");
-  assert.match(file, /son seçimi kullanıcı yaptı/);
+  assert.match(file, /son seçimi kullanıcı yaptı/, "kullanıcı değiştirince kaynak notu da değişir");
   assert.ok(file.length < 140_000, `kullanılmayan CSS atılmalı (${file.length})`);
   console.log("  ✓ bitir: örnek uyarısı ve indirme");
 
-  // 7. Sayfa yenilenince garaj kaldığı yerden açılır
+  // 8. Sayfa yenilenince garaj kaldığı yerden açılır
   await p.reload();
   await p.waitForFunction(() => Number(document.body.dataset.onizleme || 0) > 0);
   assert.equal(await p.locator("#baslangic").isHidden(), true);
@@ -140,22 +176,22 @@ try {
   assert.match(await p.evaluate(() => document.querySelector("#frame").contentDocument.body.innerText), /Minikler \(6–8\)/);
   console.log("  ✓ kaldığı yerden devam");
 
-  // 8. Ekran görüntüleri: yön adımı ve bir bölüm adımı
-  await p.locator("#ray button").first().click();
+  // 9. Ekran görüntüleri: yön adımı ve bir bölüm adımı
+  await p.locator("#ray button").nth(1).click();
   await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(out, "garaj-yon.png") });
-  await p.locator("#ray button").nth(3).click();
+  await p.locator("#ray button").nth(4).click();
   await p.waitForTimeout(500);
   await p.screenshot({ path: path.join(out, "garaj-parca.png") });
 
-  // 9. Gelişmiş'e aktarma: aynı içerik formda
+  // 10. Gelişmiş'e aktarma: aynı içerik formda
   await p.click("#gelismisLink");
   await p.waitForURL(/\/gelismis$/);
   assert.equal(await p.inputValue("#preset"), "kendi");
   assert.equal(await p.locator('input[placeholder="Örn. Köşe Kahve"]').inputValue(), "Mavi Çizgi Futbol Okulu");
   console.log("  ✓ Gelişmiş'e aktarma");
 
-  // 10. Dar ekran: önizleme üstte, taşma yok
+  // 11. Dar ekran: önizleme üstte, taşma yok
   const m = await ctx.newPage(); // aynı tarayıcı: garaj kaydı yerinde
   await m.setViewportSize({ width: 390, height: 844 });
   await yonlendir(m);

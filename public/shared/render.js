@@ -106,7 +106,7 @@ export async function renderSection(base, section, secim, content, yon, opts = {
  * @param {object} content    doğrulanmış içerik
  * @param {object} sayfa      { yon, picks: { bolum: { id } }, zeminler: { bolum: "a"|"b"|"koyu"|"marka" } }
  * @param {{tailwind:string, charts?:string}} css
- * @param {{duzenle?:boolean, garaj?:boolean}} opts  duzenle: yazılara içerik yolu (data-alan) yazılır; garaj: kaynak notu
+ * @param {{duzenle?:boolean, garaj?:boolean, jevSecti?:boolean}} opts  duzenle: yazılara içerik yolu (data-alan) yazılır; garaj ve jevSecti: kaynak notu
  */
 export async function buildPage(base, content, sayfa, css, opts = {}) {
   const order = ["ust", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "galeri", "yorumlar", "ekip", "fiyatlar", "sss", "cagri", "alt"];
@@ -128,7 +128,7 @@ export async function buildPage(base, content, sayfa, css, opts = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(content.marka)}</title>
 <meta name="description" content="${esc(content.giris.metin || content.giris.baslik)}">
-<!-- Bu sayfa Jev Sayfa Kurucu ile kuruldu. Tasarım yönü: ${esc(y.ad)}. ${opts.garaj ? "Seçenekleri Jev (System One) sıraladı, son seçimi kullanıcı yaptı." : "Bileşen ve yön seçimi: Jev (System One)."}
+<!-- Bu sayfa Jev Sayfa Kurucu ile kuruldu. Tasarım yönü: ${esc(y.ad)}. ${opts.jevSecti ? "Bütün seçimleri Jev (System One) yaptı." : opts.garaj ? "Seçenekleri Jev (System One) sıraladı, son seçimi kullanıcı yaptı." : "Bileşen ve yön seçimi: Jev (System One)."}
      Bileşen kütüphaneleri (hepsi MIT): ${kutuphaneler.join(", ")}${sayfa.picks.grafik ? ", Charts.css" : ""}. CSS: Tailwind CSS (MIT).
      Yazı tipleri: ${esc(y.font.baslik)} ve ${esc(y.font.govde)} (SIL Open Font License, Google Fonts). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">

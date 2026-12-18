@@ -1,5 +1,8 @@
 // POST /api/compose — içeriğe göre üç aday ana sayfa kurar ve Jev'e en iyisini seçtirir.
 // { garaj: true } ile: Jev tasarım yönlerini ve her bölümün parçalarını olasılığa göre sıralar, seçimi kullanıcı yapar.
+// { otomatik: true, marka, cumle } ile: kullanıcı yalnızca site adını ve tek cümle yazar; Jev sektörü, girecek bölümleri,
+//   tasarım yönünü (1. istek) ve her bölümün parçasını (2. istek) seçer. Sonuç garajın durumuyla aynı biçimdedir;
+//   kullanıcı isterse garajda düzeltir.
 //  1. Jev tasarım yönünü seçer (8 yönden; en olası üçü alınır).
 //  2. Her yön için her bölümde kod uygun bileşenleri eler ve yöne göre 5 aday sıralar; Jev birini seçer.
 //  3. Kod sayfa ritmini düzeltir, zeminleri dağıtır, özgünlük puanını hesaplar.
@@ -12,6 +15,7 @@ import { validateContent, ContentError, SECTION_LABEL } from "../public/shared/c
 import { buildState, yonSorusu, ucYon, bolumSorulari, sayfaKur, elestirmenSorusu, elestirmenOku, hazirla, listeler, garajListeleri, garajSorulari, garajSirala, yonSiralamasi } from "../public/shared/secim.js";
 import { YONLER } from "../public/shared/yonler.js";
 import { SEKTOR } from "../public/shared/sablonlar.js";
+import { sektorSorusu, bolumKararSorulari, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi } from "../public/shared/otomatik.js";
 
 const CONTEXT =
   "Aşağıda bir web sitesi ana sayfasının içeriği ve içerikten ölçülen özellikler var. Bu sayfa hazır bileşen kütüphanelerinden kurulacak. " +
@@ -32,8 +36,31 @@ async function sor(state, questions, durum) {
   }
 }
 
+async function otomatik(body) {
+  const g = otomatikGirdi(body);
+  if (g.hata) throw Object.assign(new Error(g.hata), { status: 400 });
+  const durum = { provider: null, model: null, uyari: null };
+  // 1. istek: sektör (kullanıcı değiştirdiyse sorulmaz), bölümler ve tasarım yönü, hepsi kullanıcının cümlesinden
+  const st1 = { marka: g.marka, is: g.cumle, ...(g.sektor ? { sektor: SEKTOR[g.sektor].ad } : {}) };
+  const c1 = await sor(st1, { ...(g.sektor ? {} : sektorSorusu()), ...bolumKararSorulari(), ...yonSorusu() }, durum);
+  const sektor = g.sektor ? { secilen: g.sektor, siralama: [], kaynak: "kullanici" } : sektorOku(c1.sektor, g.cumle);
+  const bolumKarar = bolumKararlari(c1);
+  const { icerik, ornekler } = otomatikIcerik({ marka: g.marka, cumle: g.cumle, sektor: sektor.secilen });
+  // Jev'e parçalar için bütün bölümler gider (garajda sonradan açılabilsinler); sayfaya girmeyenler tarayıcıda kapatılır
+  const content = validateContent({ ...icerik, renk: "#2b44b8", renkOzel: false });
+  const yon = yonSiralamasi(c1.yon, content);
+  const secilen = yon.siralama[0].yon;
+  // 2. istek: seçilen yönde her bölümün parçaları
+  const { s, secs } = hazirla(content);
+  const G = garajListeleri(content, s, secs, secilen);
+  const state = { ...buildState(content), sektor: SEKTOR[sektor.secilen].ad, yon: YONLER[secilen].ad };
+  const bolumler = garajSirala(G, await sor(state, garajSorulari(secilen, G), durum));
+  return { ...durum, otomatik: { marka: g.marka, cumle: g.cumle, sektor, bolumKarar }, icerik, ornekler, yon, secilen, bolumler };
+}
+
 export default withApi(
   async (body) => {
+    if (body.otomatik) return otomatik(body);
     let content;
     try {
       content = validateContent(body.content);

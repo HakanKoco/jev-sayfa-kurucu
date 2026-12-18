@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jev Sayfa Kurucu</title>
-<meta name="description" content="Üç soruya cevap ver; Jev tasarım yönlerini ve hazır bileşenleri senin işine göre sıralasın. Parça parça seç, sayfan canlı değişsin.">
+<meta name="description" content="Sitenin adını ve ne iş yaptığını bir cümleyle yaz; Jev tasarım yönünü, bölümleri ve hazır bileşenleri seçip ana sayfanı kursun. İstersen garajda parça parça değiştir.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="12" height="8" rx="1.5"/><rect x="17" y="5" width="12" height="8" rx="1.5" class="on"/><rect x="3" y="15" width="12" height="12" rx="1.5"/><rect x="17" y="15" width="12" height="5" rx="1.5"/><rect x="17" y="22" width="12" height="5" rx="1.5"/></svg>
     <div>
       <b>Jev Sayfa Kurucu</b>
-      <span>Parçaları seç, sayfan canlı değişsin.</span>
+      <span>Bir cümle yaz, Jev sayfanı kursun.</span>
     </div>
   </div>
   <nav class="links" aria-label="Site">
@@ -30,22 +30,18 @@
 </header>
 
 <main id="garaj">
-  <!-- 1. Başlangıç: üç soru -->
+  <!-- 1. Başlangıç: site adı ve tek cümle; gerisini Jev seçer -->
   <section class="baslangic" id="baslangic" aria-labelledby="bBaslik" hidden>
     <form class="kart" id="baslaForm" novalidate>
-      <h1 id="bBaslik">Sayfanı garajda kur</h1>
-      <p class="giris-metni">Üç soruya cevap ver. Jev, işine en uygun tasarım yönlerini ve hazır parçaları sıralasın; sen tıklayarak dene, beğendiğini bırak.</p>
+      <h1 id="bBaslik">Bir cümle yaz, sayfanı Jev kursun</h1>
+      <p class="giris-metni">Jev işinin türünü, sayfada hangi bölümlerin olacağını, tasarım yönünü ve her bölümün parçasını kendisi seçer. Beğenmediğin yeri sonra garajda değiştirirsin.</p>
       <label for="bMarka">Sitenin adı</label>
       <input id="bMarka" autocomplete="organization" maxlength="60" required placeholder="Örn. Mavi Çizgi Futbol Okulu">
-      <fieldset>
-        <legend>Ne iş yapıyorsun?</legend>
-        <div class="sektorler" id="bSektorler"></div>
-      </fieldset>
-      <label for="bBaslikGir">Ana başlığın</label>
-      <input id="bBaslikGir" maxlength="140" required>
-      <p class="hint">Sayfanın en üstündeki büyük cümle. Sonra önizlemede tıklayıp değiştirebilirsin.</p>
+      <label for="bCumle">Ne iş yapıyorsun?</label>
+      <textarea id="bCumle" maxlength="240" rows="3" required placeholder="Örn. Samsun'da 6–14 yaş çocuklara lisanslı antrenörlerle futbol eğitimi veriyoruz."></textarea>
+      <p class="hint">Tek cümle yeter. Bu cümle sayfanın girişinde senin açıklaman olarak görünür; diğer yazılar örnek metindir ve önizlemede tıklayıp değiştirirsin.</p>
       <div id="bHata" role="alert"></div>
-      <button class="btn primary buyuk" type="submit" id="bGir">Garaja gir</button>
+      <button class="btn primary buyuk" type="submit" id="bGir">Jev sayfamı kursun</button>
     </form>
   </section>
 

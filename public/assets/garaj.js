@@ -1,12 +1,14 @@
-// Garaj: üç soruyla başlar, sonra sayfa parça parça kurulur.
-// Jev tasarım yönlerini ve her bölümün parçalarını olasılığa göre sıralar; kullanıcı tıkladıkça önizleme canlı değişir,
-// beğendiğini bırakıp sıradakine geçer. Yazılar önizlemede tıklanarak değiştirilir. Model metin yazmaz:
-// metinler kullanıcıdan ya da sektör şablonlarındaki sabit örneklerden gelir; örnek kalan yazılar işaretlenir.
+// Garaj: kullanıcı sitenin adını ve ne iş yaptığını tek cümleyle yazar; Jev sektörü, girecek bölümleri, tasarım yönünü
+// ve her bölümün parçasını seçip sayfayı kendisi kurar ("Jev'in sayfası" adımı). Kullanıcı isterse garajda devam eder:
+// Jev'in olasılık sırasına dizdiği yönleri ve parçaları tıkladıkça önizleme canlı değişir. Yazılar önizlemede tıklanarak
+// değiştirilir. Model metin yazmaz: metinler kullanıcıdan ya da sektör şablonlarındaki sabit örneklerden gelir; örnek
+// kalan yazılar işaretlenir.
 import { validateContent, ContentError, SECTION_LABEL } from "/shared/content.js";
 import { byId, tarif, garajSayfasi, garajVarsayilan, garajListeleri, garajSirala, yonSiralamasi, hazirla } from "/shared/secim.js";
 import { YONLER, YON_ADLARI } from "/shared/yonler.js";
 import { buildPage } from "/shared/render.js";
-import { SEKTORLER, SEKTOR, sablonIcerik, BASTA_KAPALI, GARAJ_BOLUMLERI } from "/shared/sablonlar.js";
+import { SEKTORLER, SEKTOR, BASTA_KAPALI, GARAJ_BOLUMLERI } from "/shared/sablonlar.js";
+import { KARAR_BOLUMLERI, sektorOku, bolumKararlari, otomatikIcerik, otomatikGirdi } from "/shared/otomatik.js";
 import { cerceveYerlesimi, kucult, mutlak, dosyaAdi, indir, sekmedeAc, cssYukle, kisaKaynak } from "/assets/sayfa-araclari.js";
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +45,7 @@ const yuzde = (v) => `%${Math.round(v * 100)}`;
 // ---------------------------------------------------------------- durum
 const G = {
   bilgi: null, // { marka, sektor, baslik }
+  otomatik: null, // { marka, cumle, sektor: { secilen, siralama, kaynak }, bolumKarar }: Jev'in otomatik kurulum kararları
   icerik: null, // ham içerik: şablondaki bütün bölümler (kapalılar dahil)
   ornekler: new Set(), // hâlâ örnek metin olan alanların yolları
   kapali: new Set(),
@@ -238,13 +241,14 @@ new ResizeObserver(yerlesim).observe($("viewport"));
 
 // ---------------------------------------------------------------- adımlar
 function adimlar() {
-  return ["yon", ...GARAJ_BOLUMLERI.filter(varMi), "bitir"];
+  return [...(G.otomatik ? ["ozet"] : []), "yon", ...GARAJ_BOLUMLERI.filter(varMi), "bitir"];
 }
-const adimAdi = (a) => (a === "yon" ? "Tasarım yönü" : a === "bitir" ? "Bitir" : ETIKET[a]);
+const OZEL = new Set(["ozet", "yon", "bitir"]);
+const adimAdi = (a) => (a === "ozet" ? "Jev'in sayfası" : a === "yon" ? "Tasarım yönü" : a === "bitir" ? "Bitir" : ETIKET[a]);
 
 function rayCiz() {
   const liste = adimlar();
-  $("ray").replaceChildren(...liste.map((a, i) => h("li", { class: [i === G.adim ? "simdi" : "", a !== "yon" && a !== "bitir" && !acikMi(a) ? "kapali" : ""].join(" ") },
+  $("ray").replaceChildren(...liste.map((a, i) => h("li", { class: [i === G.adim ? "simdi" : "", !OZEL.has(a) && !acikMi(a) ? "kapali" : ""].join(" ") },
     h("button", { type: "button", "aria-current": i === G.adim ? "step" : null, onclick: () => adimGit(i) },
       h("span", { class: "no", "aria-hidden": "true" }, String(i + 1)), adimAdi(a)))));
 }
@@ -255,7 +259,7 @@ function adimGit(i) {
   kaydet();
   adimCiz();
   const a = liste[G.adim];
-  if (a !== "yon" && a !== "bitir") odakla(a);
+  if (!OZEL.has(a)) odakla(a);
   $("adim").scrollTop = 0;
   $("adim").querySelector("h2")?.focus({ preventScroll: true });
 }
@@ -266,8 +270,8 @@ function adimCiz() {
   const a = liste[G.adim];
   $("geri").disabled = G.adim === 0;
   $("ileri").hidden = a === "bitir";
-  $("ileri").textContent = liste[G.adim + 1] === "bitir" ? "Bunu bırak, bitir" : "Bunu bırak, sıradaki";
-  $("adim").replaceChildren(...(a === "yon" ? yonAdimi() : a === "bitir" ? bitirAdimi() : bolumAdimi(a)).flat(Infinity).filter(Boolean));
+  $("ileri").textContent = a === "ozet" ? "Garajda düzelt" : liste[G.adim + 1] === "bitir" ? "Bunu bırak, bitir" : "Bunu bırak, sıradaki";
+  $("adim").replaceChildren(...(a === "ozet" ? ozetAdimi() : a === "yon" ? yonAdimi() : a === "bitir" ? bitirAdimi() : bolumAdimi(a)).flat(Infinity).filter(Boolean));
   jevDurumu();
 }
 
@@ -344,6 +348,10 @@ function bolumAdimi(sec) {
     parcalar.push(h("label", { class: "anahtar" },
       h("input", { type: "checkbox", checked: !G.kapali.has(sec), onchange: (e) => bolumAcKapa(sec, e.target.checked) }),
       h("span", {}, "Bu bölüm sayfada olsun")));
+    const k = G.otomatik?.bolumKarar?.[sec];
+    if (k) parcalar.push(h("p", { class: "hint" }, k.kaynak === "jev"
+      ? `Jev bu bölümü sayfaya ${k.girsin ? "aldı" : "almadı"}${k.olasilik != null ? ` (girsin olasılığı ${yuzde(k.olasilik)})` : ""}.`
+      : `Bu bölüm kurala göre ${k.girsin ? "açık" : "kapalı"} geldi.`));
     if (G.kapali.has(sec)) {
       if (BASTA_KAPALI.includes(sec)) parcalar.push(h("p", { class: "not" }, sec === "fiyatlar" ? "Bu bölüm örnek fiyatlarla gelir. Açarsan fiyatlara önizlemede tıklayıp kendi fiyatlarını yaz." : "Bu bölüm örnek sayılarla gelir. Açarsan sayılara önizlemede tıklayıp kendi rakamlarını yaz."));
       else parcalar.push(h("p", { class: "hint" }, "Bu bölüm şu an sayfada yok."));
@@ -360,10 +368,7 @@ function bolumAdimi(sec) {
   const kalan = l.slice(ILK);
   const parcaDugmesi = (x, i) => {
     const c = byId[x.id];
-    // ayırt edici özellik başa: hizalama ve zemin gibi genel özellikler sona alınır
-    const parca = tarif(c).split("; ");
-    const genel = (t) => /hizalı başlık|ortalanmış başlık|zeminli alt bilgi/.test(t);
-    const [bas, ...diger] = [...parca.filter((t) => !genel(t)), ...parca.filter(genel)];
+    const [bas, ...diger] = parcaTarifi(c);
     return h("li", {}, h("button", { type: "button", class: "parca", "aria-pressed": String(G.secimler[sec] === x.id), "data-id": x.id, onclick: () => parcaSec(sec, x.id) },
       h("span", { class: "p-ust" }, h("b", {}, bas), i === 0 && x.olasilik != null ? h("span", { class: "rozet" }, "Jev'in ilk tercihi") : null),
       diger.length ? h("span", { class: "p-tarif" }, diger.join(", ")) : null,
@@ -382,6 +387,13 @@ function bolumAdimi(sec) {
     ekAlanlar(sec),
     h("p", { class: "hint ipucu" }, "Yazıları değiştirmek için önizlemede üzerine tıkla. Sarı çizgili yazılar örnek metin."),
   ];
+}
+
+/** Parçanın tarifi, ayırt edici özellik başta: hizalama ve zemin gibi genel özellikler sona alınır */
+function parcaTarifi(c) {
+  const parca = tarif(c).split("; ");
+  const genel = (t) => /hizalı başlık|ortalanmış başlık|zeminli alt bilgi/.test(t);
+  return [...parca.filter((t) => !genel(t)), ...parca.filter(genel)];
 }
 
 /** Bazı bölümlerin önizlemede tıklanarak değiştirilemeyen ayarları */
@@ -447,16 +459,72 @@ async function parcaSec(sec, id) {
 async function bolumAcKapa(sec, ac) {
   if (ac) G.kapali.delete(sec);
   else G.kapali.add(sec);
+  G.elle.add(`bolum:${sec}`); // bölüm kararını kullanıcı değiştirdi
   if (ac && !G.secimler[sec]) G.secimler[sec] = siralama(sec)[0]?.id;
   kaydet();
   adimCiz();
   await ciz(ac ? sec : null);
 }
 
+// ---- Jev'in sayfası: otomatik kurulumun kararları
+function ozetAdimi() {
+  const o = G.otomatik;
+  const y = YONLER[G.yon];
+  const sekOlas = o.sektor.siralama.find((x) => x.id === o.sektor.secilen)?.olasilik;
+  const yonOlas = G.yonSirasi?.siralama?.find((x) => x.yon === G.yon)?.olasilik;
+  const kim = (kaynak) => (kaynak === "jev" ? "Jev seçti" : kaynak === "kullanici" ? "Sen seçtin" : "Kurala göre");
+  const satir = (ad, alt, olas, yok = false) => h("li", { class: yok ? "yok" : null },
+    h("span", { class: "ne" }, h("b", {}, ad), alt ? h("small", {}, alt) : null), olas != null ? oran(olas) : h("span", {}, ""));
+  const parcaAdi = (sec) => {
+    const c = byId[G.secimler[sec]];
+    return c ? `${parcaTarifi(c)[0]} · ${c.kutuphane}` : "";
+  };
+  const parcaOlas = (sec) => siralama(sec).find((x) => x.id === G.secimler[sec])?.olasilik ?? null;
+  const satirlar = GARAJ_BOLUMLERI.filter(varMi).map((sec) => {
+    const k = o.bolumKarar[sec];
+    if (k && !acikMi(sec)) return satir(ETIKET[sec], k.kaynak === "jev" ? `Jev sayfaya almadı${k.olasilik != null ? ` (girsin ${yuzde(k.olasilik)})` : ""}` : "Kapalı", null, true);
+    return satir(ETIKET[sec], parcaAdi(sec), parcaOlas(sec));
+  });
+  const kalan = kalanOrnekler().length;
+  return [
+    h("h2", { tabindex: "-1" }, "Jev sayfanı kurdu"),
+    h("p", { class: "hint" }, `"${o.cumle}" cümlesinden yola çıkarak bütün seçimleri Jev yaptı. Yüzdeler Jev'in o seçime verdiği olasılık.`),
+    h("h3", {}, "İşin türü"),
+    h("ul", { class: "kararlar" }, satir(SEKTOR[o.sektor.secilen].ad, kim(o.sektor.kaynak), sekOlas ?? null)),
+    h("div", { class: "sektor-degis" },
+      h("label", { for: "oSektor" }, "Yanlışsa değiştir"),
+      h("select", { id: "oSektor", onchange: (e) => e.target.value && sektorDegistir(e.target.value) },
+        h("option", { value: "" }, "İş türünü seç…"),
+        SEKTORLER.filter((s) => s.id !== o.sektor.secilen).map((s) => h("option", { value: s.id }, s.ad))),
+      h("p", { class: "hint" }, "İş türü değişirse örnek yazılar ve Jev'in diğer seçimleri yeniden yapılır.")),
+    h("h3", {}, "Tasarım yönü"),
+    h("ul", { class: "kararlar" }, satir(y.ad, `${y.font.baslik} ve ${y.font.govde}`, yonOlas ?? null)),
+    h("h3", {}, "Bölümler ve parçalar"),
+    h("ul", { class: "kararlar" }, satirlar),
+    kalan ? h("p", { class: "notice uyari" }, h("b", {}, `${kalan} yazı örnek metin.`), " Önizlemede sarı çizgili yazılara tıklayıp kendi bilgini yaz.") : null,
+    h("div", { class: "bitir-dugmeler ozet" },
+      h("button", { type: "button", class: "btn primary buyuk", onclick: indirTikla }, "HTML indir"),
+      h("button", { type: "button", class: "btn", onclick: async () => sekmedeAc(await sayfaHtml()) }, "Yeni sekmede aç"),
+      h("button", { type: "button", class: "btn ghost", onclick: () => adimGit(1) }, "Garajda düzelt")),
+    h("p", { class: "hint" }, "Garajda Jev'in sıradaki yönlerini ve parçalarını tek tek deneyebilir, bölüm ekleyip çıkarabilirsin."),
+    h("hr"),
+    h("button", { type: "button", class: "btn link", id: "bastan", onclick: bastanTikla }, "Baştan başla"),
+  ];
+}
+async function sektorDegistir(sektor) {
+  const o = G.otomatik;
+  $("oSektor").disabled = true;
+  try {
+    await otomatikKur({ marka: o.marka, cumle: o.cumle, sektor });
+  } catch (e) {
+    durum(e.message);
+  }
+}
+
 // ---- bitir
 function bitirAdimi() {
   const y = YONLER[G.yon];
-  const bolumSayisi = adimlar().filter((a) => a !== "yon" && a !== "bitir" && acikMi(a)).length;
+  const bolumSayisi = adimlar().filter((a) => !OZEL.has(a) && acikMi(a)).length;
   return [
     h("h2", { tabindex: "-1" }, "Sayfan hazır"),
     h("p", {}, `${y.ad} yönünde, ${bolumSayisi} bölümlük bir ana sayfa. Yazı tipleri ${y.font.baslik} ve ${y.font.govde}.`),
@@ -480,8 +548,10 @@ function ornekListesiniYenile() {
     h("ul", { class: "ornek-listesi" }, kalan.slice(0, 12).map((yol) => h("li", {}, h("button", { type: "button", class: "btn link", onclick: () => yolaGit(yol) }, yolEtiketi(yol))))),
     kalan.length > 12 ? h("p", { class: "hint" }, `ve ${kalan.length - 12} yazı daha.`) : null));
 }
+/** Kullanıcı Jev'in otomatik kurduğu sayfada hiçbir seçimi değiştirmediyse kaynak notu bunu söyler */
+const jevSecti = () => Boolean(G.otomatik) && !G.elle.size && !G.renk && G.yon === G.yonSirasi?.siralama?.[0]?.yon;
 async function sayfaHtml() {
-  const r = await buildPage("", sayfaIcerigi(), garajSayfasi(G.yon, aktifSecimler()), css, { garaj: true });
+  const r = await buildPage("", sayfaIcerigi(), garajSayfasi(G.yon, aktifSecimler()), css, { garaj: true, jevSecti: jevSecti() });
   return mutlak(kucult(r.html, $("frame").contentDocument));
 }
 async function indirTikla() {
@@ -515,33 +585,78 @@ function bastanTikla(ev) {
 function baslangiciGoster() {
   $("baslangic").hidden = false;
   $("garajAlani").hidden = true;
-  const kutu = $("bSektorler");
-  kutu.replaceChildren(...SEKTORLER.map((s) => h("label", { class: "sektor" },
-    h("input", { type: "radio", name: "sektor", value: s.id, onchange: () => { $("bBaslikGir").placeholder = `Örn. ${s.ornekBaslik}`; } }),
-    h("span", {}, s.ad))));
-  $("bBaslikGir").placeholder = "Örn. Mahallenin kahvesi";
   $("bMarka").focus();
 }
-$("baslaForm").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const marka = $("bMarka").value.trim();
-  const sektor = document.querySelector('input[name="sektor"]:checked')?.value;
-  const baslik = $("bBaslikGir").value.trim();
-  const hata = !marka ? "Sitenin adını yaz." : !sektor ? "Ne iş yaptığını seç." : !baslik ? "Ana başlığını yaz." : "";
-  if (hata) { $("bHata").replaceChildren(h("p", { class: "notice err" }, hata)); return; }
-  $("bHata").replaceChildren();
-  $("bGir").disabled = true;
-  $("bGir").textContent = "Jev yönleri sıralıyor…";
-  const { icerik, ornekler } = sablonIcerik({ marka, sektor, baslik });
-  Object.assign(G, { bilgi: { marka, sektor, baslik }, icerik, ornekler: new Set(ornekler), kapali: new Set(BASTA_KAPALI), siralar: {}, secimler: {}, elle: new Set(), renk: null, adim: 0, yonSirasi: null });
-  // dar ekranda önizleme telefon genişliğinde başlar
-  G.cihaz = matchMedia("(max-width: 960px)").matches ? "mobil" : "masaustu";
-  document.querySelector(`input[name="device"][value="${G.cihaz}"]`).checked = true;
-  css = await cssYukle();
-  G.yon = await sirala(null);
+
+/** Jev'in otomatik kurulumu; sunucuya ulaşılamazsa aynı adımlar tarayıcıda kurallarla yapılır ve arayüz bunu söyler */
+async function otomatikSor(girdi) {
+  try {
+    const res = await fetch("/api/compose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ otomatik: true, ...girdi }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 400) throw Object.assign(new Error(j.error || "Girdi geçersiz."), { girdiHatasi: true });
+    if (!res.ok) throw new Error(j.error || `Sunucu hatası (HTTP ${res.status}).`);
+    return j;
+  } catch (e) {
+    if (e.girdiHatasi) throw e;
+    const sektor = girdi.sektor ? { secilen: girdi.sektor, siralama: [], kaynak: "kullanici" } : sektorOku(null, girdi.cumle);
+    const { icerik, ornekler } = otomatikIcerik({ marka: girdi.marka, cumle: girdi.cumle, sektor: sektor.secilen });
+    const c = validateContent({ ...icerik, renk: "#2b44b8", renkOzel: false });
+    const yon = yonSiralamasi(null, c);
+    const secilen = yon.siralama[0].yon;
+    const { s, secs } = hazirla(c);
+    return {
+      otomatik: { marka: girdi.marka, cumle: girdi.cumle, sektor, bolumKarar: bolumKararlari({}) },
+      icerik, ornekler, yon, secilen, bolumler: garajSirala(garajListeleri(c, s, secs, secilen), {}),
+      provider: null, model: null, uyari: `Jev'e ulaşılamadı (${e.message}); seçimler kurallara göre yapıldı.`,
+    };
+  }
+}
+
+async function otomatikKur(girdi) {
+  const g = otomatikGirdi(girdi);
+  if (g.hata) throw Object.assign(new Error(g.hata), { girdiHatasi: true });
+  durum("Jev sayfanı kuruyor…");
+  const j = await otomatikSor(g);
+  const kapali = new Set(KARAR_BOLUMLERI.filter((sec) => j.otomatik.bolumKarar[sec] && !j.otomatik.bolumKarar[sec].girsin));
+  Object.assign(G, {
+    bilgi: { marka: g.marka, sektor: j.otomatik.sektor.secilen, baslik: j.icerik.giris.baslik },
+    otomatik: j.otomatik,
+    icerik: j.icerik,
+    ornekler: new Set(j.ornekler),
+    kapali,
+    yon: j.secilen,
+    yonSirasi: j.yon,
+    siralar: { [j.secilen]: { bolumler: j.bolumler, provider: j.provider, model: j.model, uyari: j.uyari } },
+    secimler: {},
+    elle: new Set(),
+    renk: null,
+    adim: 0,
+  });
+  if (!css) css = await cssYukle();
   varsayilanlariUygula();
   kaydet();
   garajiAc();
+}
+
+$("baslaForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const girdi = { marka: $("bMarka").value.trim(), cumle: $("bCumle").value.trim() };
+  const hata = !girdi.marka ? "Sitenin adını yaz." : !girdi.cumle ? "Ne iş yaptığını bir cümleyle yaz." : otomatikGirdi(girdi).hata;
+  if (hata) { $("bHata").replaceChildren(h("p", { class: "notice err" }, hata)); return; }
+  $("bHata").replaceChildren();
+  $("bGir").disabled = true;
+  $("bGir").textContent = "Jev sayfanı kuruyor…";
+  // dar ekranda önizleme telefon genişliğinde başlar
+  G.cihaz = matchMedia("(max-width: 960px)").matches ? "mobil" : "masaustu";
+  document.querySelector(`input[name="device"][value="${G.cihaz}"]`).checked = true;
+  try {
+    await otomatikKur(girdi);
+  } catch (e) {
+    $("bHata").replaceChildren(h("p", { class: "notice err" }, e.message));
+  } finally {
+    $("bGir").disabled = false;
+    $("bGir").textContent = "Jev sayfamı kursun";
+  }
 });
 
 function garajiAc() {

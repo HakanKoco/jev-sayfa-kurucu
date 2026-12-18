@@ -1,23 +1,30 @@
 # Jev Sayfa Kurucu
 
-Bir oyundaki modifiye garajı gibi çalışır: üç soruya cevap verirsin (sitenin adı, ne iş yaptığın, ana başlığın). Jev sekiz **tasarım yönünü** ve altı açık kaynak kütüphaneden gelen **200 hazır bileşeni** senin işine göre olasılık sırasına dizer. Sen yönü ve her bölümün parçasını tek tek tıklayarak denersin, sayfa canlı değişir; beğendiğini bırakıp sıradakine geçersin. Yazıları önizlemede üzerine tıklayıp değiştirirsin. Sonunda ana sayfa tek bir HTML dosyası olarak indirilir.
+Sitenin adını ve ne iş yaptığını **tek bir cümleyle** yazarsın; gerisini Jev yapar. Jev işinin türünü, sayfaya girecek bölümleri, sekiz **tasarım yönünden** birini ve altı açık kaynak kütüphaneden gelen **200 hazır bileşenden** her bölümün parçasını seçip ana sayfayı kurar. Beğenmediğin yeri, bir oyundaki modifiye garajı gibi, Jev'in olasılık sırasına dizdiği seçenekleri tek tek tıklayarak değiştirirsin; sayfa canlı değişir. Yazıları önizlemede üzerine tıklayıp düzeltirsin. Sonunda ana sayfa tek bir HTML dosyası olarak indirilir.
 
 Amaç, yapay zekâ ile üretilmiş sitelerin hepsinin birbirine benzemesine (aynı yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası) karşı, tutarlı bir sanat yönüyle tek elden çıkmış gibi duran sayfalar kurmak.
 
 **Canlı sürüm:** https://jev-sayfa-kurucu.vercel.app
 **Nasıl çalıştığı, tasarım yönleri ve bileşen havuzu:** https://jev-sayfa-kurucu.vercel.app/nasil-calisir
 
-![Garaj: Jev'in sıraladığı parçalar solda, canlı önizleme sağda](docs/ekran/garaj-parca.png)
+![Jev'in kurduğu sayfa: kararlar ve olasılıkları solda, canlı önizleme sağda](docs/ekran/garaj-otomatik.png)
 
 *Ekran görüntüleri otomatik testte, sahte bir Jev sunucusuyla alındı; canlı sürümde sıralamayı gerçek Jev yapar.*
 
-### Garaj adımları
+### Jev'in kurduğu sayfa (otomatik kurulum)
 
-1. **Üç soru:** Sitenin adı, sektör (on seçenek) ve ana başlık. Diğer bölümler sektöre göre hazırlanmış **sabit örnek metinlerle** gelir (`public/shared/sablonlar.js`); bu metinleri model yazmaz.
-2. **Tasarım yönü ve renk:** Jev sekiz yönü olasılığa göre sıralar, ilk tercihi seçili gelir. Bir yöne tıklayınca yazı tipi, renk, köşe ve boşluklar hemen değişir; Jev o yön için parçaları yeniden sıralar. Renk yönün kendisinden gelir, istenirse marka rengi seçilir.
-3. **Bölüm bölüm parçalar:** Her bölümde Jev'in sıraladığı ilk 6 parça olasılıklarıyla görünür; "Daha fazla göster" o bölüme uyan bütün parçaları açar. Tıklanan parça önizlemeye hemen takılır. Bölümler çıkarılıp eklenebilir; sayı ve fiyat içeren Rakamlar ve Fiyatlar başta kapalıdır.
-4. **Yerinde düzeltme:** Önizlemedeki her yazıya tıklanıp değiştirilebilir. Hâlâ örnek metin olan yazılar sarı çizgiyle işaretlidir; son adımda kaç tane kaldığı listelenir ve tıklanınca o yazıya gidilir.
-5. **Bitir:** HTML indir, yeni sekmede aç ya da içeriği "Gelişmiş" kurucuya aktar.
+1. **Ad ve tek cümle.** Cümle giriş bölümünün açıklaması olur. Ana başlık ve diğer yazılar işin türüne göre hazırlanmış **sabit örnek metinlerdir** (`public/shared/sablonlar.js`); bu metinleri model yazmaz, örnek oldukları işaretlenir.
+2. **Birinci istek** (`api/compose.js`, `{ otomatik: true, marka, cumle }`; sorular `public/shared/otomatik.js`): Jev'e yalnızca kullanıcının yazdıklarıyla üç tür soru gider. İşin türü on seçenekten; özellikler, adımlar, rakamlar, fiyatlar, sık sorulanlar ve çağrı bölümlerinin her biri için "girsin / girmesin"; sekiz tasarım yönünden biri. "Girsin" olasılığı %50 ve üstündeki bölümler sayfaya girer.
+3. **İkinci istek:** Seçilen yönde her bölümün parçaları garajdaki gibi sıralanır, her bölüme Jev'in ilk tercihi takılır.
+4. **Jev'in sayfası:** Bütün kararlar olasılıklarıyla listelenir. Sayfa hemen indirilebilir; işin türü yanlışsa değiştirilir (o zaman tür sorulmadan yeniden kurulur) ya da garajda düzeltilir. Kullanıcı hiçbir seçimi değiştirmeden indirirse dosyadaki not "Bütün seçimleri Jev (System One) yaptı" der.
+5. Jev'e ulaşılamazsa sorular Gemini'ye sorulur; o da yoksa tür cümledeki anahtar kelimelerden, bölümler sabit kurallardan (sayı ve fiyat bölümleri kapalı), yön içerikten seçilir ve arayüz bunu söyler.
+
+### Garajda düzeltme
+
+1. **Tasarım yönü ve renk:** Jev sekiz yönü olasılığa göre sıralar, ilk tercihi seçili gelir. Bir yöne tıklayınca yazı tipi, renk, köşe ve boşluklar hemen değişir; Jev o yön için parçaları yeniden sıralar. Renk yönün kendisinden gelir, istenirse marka rengi seçilir.
+2. **Bölüm bölüm parçalar:** Her bölümde Jev'in sıraladığı ilk 6 parça olasılıklarıyla görünür; "Daha fazla göster" o bölüme uyan bütün parçaları açar. Tıklanan parça önizlemeye hemen takılır. Bölümler çıkarılıp eklenebilir; her bölümde Jev'in girsin/girmesin kararı ve olasılığı yazar.
+3. **Yerinde düzeltme:** Önizlemedeki her yazıya tıklanıp değiştirilebilir. Hâlâ örnek metin olan yazılar sarı çizgiyle işaretlidir; son adımda kaç tane kaldığı listelenir ve tıklanınca o yazıya gidilir.
+4. **Bitir:** HTML indir, yeni sekmede aç ya da içeriği "Gelişmiş" kurucuya aktar.
 
 Garaj tarayıcıda kaldığı yerden devam eder. **Gelişmiş** (`/gelismis`) ilk sürümün arayüzüdür: bütün içerik formda ya da JSON olarak yazılır; galeri, yorumlar, ekip ve grafik gibi bölümler orada eklenir; Jev üç aday sayfa kurup birini önerir.
 

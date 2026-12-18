@@ -4,6 +4,7 @@ import { startJev, startGemini } from "./mocks.mjs";
 import { startDevServer } from "../dev-server.mjs";
 import { PRESETS } from "../public/shared/presets.js";
 import { sablonIcerik } from "../public/shared/sablonlar.js";
+import { YONLER } from "../public/shared/yonler.js";
 
 const jev = await startJev(8795);
 const gem = await startGemini(8796);
@@ -80,6 +81,41 @@ try {
     assert.equal(r2.json.yon, null);
     assert.equal(jev.requests.length, 1);
     assert.match(JSON.stringify(jev.requests[0].questions), /Sakin ve zarif/);
+  });
+
+  await t("compose otomatik: ad + tek cümle → Jev sektörü, bölümleri, yönü (1. istek) ve parçaları (2. istek) seçer", async () => {
+    env({ JEV_API_KEY: "test-jev", GEMINI_API_KEY: "test-gemini" });
+    jev.requests = [];
+    const cumle = "Samsun'da 6-14 yaş çocuklara lisanslı antrenörlerle futbol ve spor eğitimi veren kulübüz.";
+    const { status, json } = await post({ otomatik: true, marka: "Mavi Çizgi Futbol Okulu", cumle });
+    assert.equal(status, 200);
+    assert.equal(json.provider, "jev");
+    assert.equal(jev.requests.length, 2, "iki istek: karar soruları, parçalar");
+    const [q1, q2] = jev.requests.map((r) => r.questions);
+    assert.deepEqual(Object.keys(q1).sort(), ["b_adimlar", "b_cagri", "b_fiyatlar", "b_ozellikler", "b_rakamlar", "b_sss", "sektor", "yon"]);
+    assert.deepEqual(jev.requests[0].state, { marka: "Mavi Çizgi Futbol Okulu", is: cumle }, "ilk istekte yalnızca kullanıcının yazdıkları");
+    assert.ok(Object.keys(q2).every((k) => k.startsWith("g_")));
+    assert.equal(json.otomatik.sektor.kaynak, "jev");
+    assert.equal(json.otomatik.sektor.siralama.length, 10);
+    assert.equal(json.otomatik.sektor.secilen, json.otomatik.sektor.siralama[0].id);
+    assert.equal(json.otomatik.cumle, cumle);
+    assert.deepEqual(Object.keys(json.otomatik.bolumKarar).sort(), ["adimlar", "cagri", "fiyatlar", "ozellikler", "rakamlar", "sss"]);
+    assert.ok(Object.values(json.otomatik.bolumKarar).every((k) => k.kaynak === "jev" && typeof k.olasilik === "number"));
+    assert.equal(json.icerik.giris.metin, cumle, "cümle giriş açıklaması");
+    assert.ok(json.ornekler.includes("giris.baslik"));
+    assert.equal(json.secilen, json.yon.siralama[0].yon);
+    assert.equal(jev.requests[1].state.yon, YONLER[json.secilen].ad, "parçalar seçilen yön için sorulur");
+    assert.ok(json.bolumler.giris && json.bolumler.ozellikler);
+    // kullanıcı sektörü değiştirince sektör sorulmaz
+    jev.requests = [];
+    const r2 = await post({ otomatik: true, marka: "Mavi Çizgi", cumle, sektor: "egitim" });
+    assert.equal(r2.json.otomatik.sektor.kaynak, "kullanici");
+    assert.equal(r2.json.otomatik.sektor.secilen, "egitim");
+    assert.ok(!("sektor" in jev.requests[0].questions));
+    assert.equal(jev.requests[0].state.sektor, "Kurs, okul ya da özel ders");
+    // geçersiz girdi
+    const r3 = await post({ otomatik: true, marka: "X", cumle: "kısa" });
+    assert.equal(r3.status, 400);
   });
 
   await t("compose: geçersiz içerik anlaşılır 400 döner", async () => {
