@@ -3,6 +3,14 @@
 import { doldur } from "./doldur.js";
 import { YONLER, yonCss, fontUrl } from "./yonler.js";
 import { byId } from "./secim.js";
+import { desenUrl } from "./desenler.js";
+
+// Chart.js (MIT): önizlemede sitenin kendi kopyası, indirilen sayfada sabit sürümlü CDN (bütünlük özetiyle)
+export const CHARTJS = {
+  yerel: "/bilesen/chartjs/chart.umd.min.js",
+  cdn: "https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js",
+  sri: "sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE",
+};
 
 const cache = new Map();
 /** Bileşen şablonunu getirir (bir kez indirilir, sonra önbellekten). */
@@ -85,15 +93,16 @@ const chartCss = (hex) =>
  */
 export async function renderSection(base, section, secim, content, yon, opts = {}) {
   const doc = new DOMParser().parseFromString("<!doctype html><html><body></body></html>", "text/html");
-  if (section === "grafik") {
+  const comp = byId[secim.id];
+  if (section === "grafik" && !comp?.file) {
     doc.body.append(chartHtml(doc, content.grafik, secim.id));
     return { html: doc.body.innerHTML, ok: true, sorunlar: [] };
   }
-  const comp = byId[secim.id];
   if (!comp) return { html: "", ok: false, sorunlar: [`bilinmeyen bileşen: ${secim.id}`] };
   doc.body.innerHTML = await loadTemplate(base, comp.file);
   const root = doc.body.firstElementChild;
-  const r = doldur(root, section, content, { ikon: YONLER[yon]?.ikon || "kaldir", duzenle: Boolean(opts.duzenle) });
+  // HyperUI grafik kartları Chart.js ile çizilir; yazılar ve veri tablosu doldurucuda
+  const r = doldur(root, comp.grafik ? "grafikJs" : section, content, { ikon: YONLER[yon]?.ikon || "kaldir", duzenle: Boolean(opts.duzenle), grafik: comp.grafik ? { ...comp.grafik, ad: comp.ad } : undefined });
   // Bileşenin kendi zemini marka rengindeyse (renkli bant) düğmeler ters renkle çizilir; yoksa kırmızı zeminde kırmızı düğme kalır
   const renkli = /(?:^|\s)bg-(?:amber|blue|emerald|indigo|teal|violet)-[4-9]00(?=\s|$)/;
   for (const e of [root, ...root.children]) if (renkli.test(e.getAttribute("class") || "")) { e.setAttribute("data-renkli", ""); break; }
@@ -110,17 +119,29 @@ export async function renderSection(base, section, secim, content, yon, opts = {
  */
 export async function buildPage(base, content, sayfa, css, opts = {}) {
   const order = ["ust", "giris", "ozellikler", "adimlar", "rakamlar", "grafik", "galeri", "yorumlar", "ekip", "fiyatlar", "sss", "cagri", "alt"];
+  // Tek sayfalık içerik modeli (garaj, gelişmiş) bölüm sırasıyla; tuval kendi blok listesini verir (aynı türden birden çok blok, istenen sırada)
+  const bloklar = sayfa.bloklar || order.filter((s) => sayfa.picks[s]).map((s) => ({ anahtar: s, bolum: s, id: sayfa.picks[s].id, zemin: sayfa.zeminler?.[s] }));
   const parts = [];
   const sorunlar = {};
-  for (const s of order) {
-    if (!sayfa.picks[s]) continue;
-    const r = await renderSection(base, s, sayfa.picks[s], content, sayfa.yon, opts);
-    if (!r.ok) sorunlar[s] = r.sorunlar;
-    const zemin = sayfa.zeminler?.[s] || "a";
-    parts.push(`<div id="${s}" data-zemin="${zemin}">\n${r.html}\n</div>`);
-  }
   const y = YONLER[sayfa.yon];
-  const kutuphaneler = [...new Set(Object.values(sayfa.picks).map((p) => byId[p.id]?.kutuphane).filter((k) => k && k !== "Charts.css"))];
+  const marka = content.renkOzel ? content.renk : y.renk.varsayilanMarka;
+  for (const b of bloklar) {
+    const icerik = b.icerik ? { ...content, [b.bolum]: b.icerik } : content;
+    const r = await renderSection(base, b.bolum, { id: b.id }, icerik, sayfa.yon, opts);
+    if (!r.ok) sorunlar[b.anahtar] = r.sorunlar;
+    const zemin = b.zemin || "a";
+    // Hero Patterns deseni: blok zemininin üstüne yönün rengiyle hafif bir doku
+    const desen = b.desen ? desenUrl(b.desen, zemin === "koyu" || zemin === "marka" ? "#ffffff" : marka, zemin === "koyu" || zemin === "marka" ? 0.08 : 0.12) : "";
+    parts.push(`<div id="${esc(b.anahtar)}" data-zemin="${zemin}"${desen ? ` data-desen="${esc(b.desen)}" style="background-image:${desen.replace(/"/g, "&quot;")}"` : ""}>\n${r.html}\n</div>`);
+  }
+  const kullanilan = bloklar.map((b) => byId[b.id]).filter(Boolean);
+  const kutuphaneler = [...new Set(kullanilan.map((c) => c.kutuphane).filter((k) => k && k !== "Charts.css"))];
+  const chartsCss = kullanilan.some((c) => c.bolum === "grafik" && !c.file);
+  const chartJs = kullanilan.some((c) => c.grafik);
+  const desenli = bloklar.some((b) => b.desen);
+  const chartJsEtiketi = opts.indir
+    ? `<script src="${CHARTJS.cdn}" integrity="${CHARTJS.sri}" crossorigin="anonymous"></script>`
+    : `<script src="${base}${CHARTJS.yerel}"></script>`;
   const html = `<!doctype html>
 <html lang="tr">
 <head>
@@ -129,16 +150,16 @@ export async function buildPage(base, content, sayfa, css, opts = {}) {
 <title>${esc(content.marka)}</title>
 <meta name="description" content="${esc(content.giris.metin || content.giris.baslik)}">
 <!-- Bu sayfa Jev Sayfa Kurucu ile kuruldu. Tasarım yönü: ${esc(y.ad)}. ${opts.jevSecti ? "Bütün seçimleri Jev (System One) yaptı." : opts.garaj ? "Seçenekleri Jev (System One) sıraladı, son seçimi kullanıcı yaptı." : "Bileşen ve yön seçimi: Jev (System One)."}
-     Bileşen kütüphaneleri (hepsi MIT): ${kutuphaneler.join(", ")}${sayfa.picks.grafik ? ", Charts.css" : ""}. CSS: Tailwind CSS (MIT).
+     Bileşen kütüphaneleri (hepsi MIT): ${kutuphaneler.join(", ")}${chartsCss ? ", Charts.css" : ""}${chartJs ? ", Chart.js" : ""}. CSS: Tailwind CSS (MIT).${desenli ? "\n     Desenler: Hero Patterns (heropatterns.com, Steve Schoger)." : ""}
      Yazı tipleri: ${esc(y.font.baslik)} ve ${esc(y.font.govde)} (SIL Open Font License, Google Fonts). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${fontUrl(y)}">
-<style>${css.tailwind}</style>
-<style>${yonCss(sayfa.yon, content.renkOzel ? content.renk : null)}</style>${sayfa.picks.grafik && css.charts ? `\n<style>${css.charts}${chartCss(content.renk)}</style>` : ""}
+${css.tailwindHref ? `<link rel="stylesheet" href="${css.tailwindHref}">` : `<style>${css.tailwind}</style>`}
+<style>${yonCss(sayfa.yon, content.renkOzel ? content.renk : null)}</style>${chartsCss && css.charts ? `\n<style>${css.charts}${chartCss(content.renk)}</style>` : ""}
 </head>
 <body data-yon="${sayfa.yon}">
-${parts.join("\n")}
+${parts.join("\n")}${chartJs && css.cizim ? `\n${chartJsEtiketi}\n<script>${css.cizim}</script>` : ""}
 </body>
 </html>`;
   return { html, sorunlar };

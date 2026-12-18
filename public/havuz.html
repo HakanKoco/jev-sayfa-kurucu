@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bileşen havuzu · Jev Sayfa Kurucu</title>
+<meta name="description" content="Jev'in seçtiği bütün hazır bileşenler: menüler, girişler, grafikler (Chart.js), düğmeler, ayırıcılar, zaman çizelgeleri, desenler. Hepsi açık kaynak kütüphanelerden.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/havuz.css">
+</head>
+<body>
+<a class="skip" href="#havuz">İçeriğe atla</a>
+<header class="bar">
+  <a class="brand" href="/" style="text-decoration:none;color:inherit">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="12" height="8" rx="1.5"/><rect x="17" y="5" width="12" height="8" rx="1.5" class="on"/><rect x="3" y="15" width="12" height="12" rx="1.5"/><rect x="17" y="15" width="12" height="5" rx="1.5"/><rect x="17" y="22" width="12" height="5" rx="1.5"/></svg>
+    <div><b>Jev Sayfa Kurucu</b><span>Bileşen havuzu</span></div>
+  </a>
+  <nav class="links" aria-label="Site">
+    <a href="/">Garaja dön</a>
+    <a href="/havuz" aria-current="page">Bileşen havuzu</a>
+    <a href="/nasil-calisir">Nasıl çalışır?</a>
+  </nav>
+</header>
+<main id="havuz" class="havuz">
+  <div class="havuz-ust">
+    <h1>Bileşen havuzu</h1>
+    <p class="lead" id="ozet">Jev'in seçtiği bütün hazır parçalar. Her biri açık kaynak bir kütüphaneden geldi; önizlemeler örnek bir kahveci sitesinin yazılarıyla, seçtiğin tasarım yönünde çizilir.</p>
+  </div>
+  <div class="suzgec" role="search">
+    <div class="kategoriler" id="kategoriler" role="group" aria-label="Bileşen türü"></div>
+    <div class="suzgec-alt">
+      <label>Ara <input id="ara" type="search" placeholder="ör. halka, zaman çizelgesi, yan yana"></label>
+      <label>Kütüphane <select id="kutuphane"></select></label>
+      <label>Tasarım yönü <select id="yon"></select></label>
+      <span class="sayi" id="sayi" aria-live="polite"></span>
+    </div>
+  </div>
+  <ul class="kartlar" id="kartlar"></ul>
+</main>
+<dialog id="detay" class="detay" aria-labelledby="detayBaslik">
+  <div class="detay-ust">
+    <div>
+      <h2 id="detayBaslik"></h2>
+      <p class="hint" id="detayAlt"></p>
+    </div>
+    <button type="button" class="btn ghost" id="detayKapat">Kapat</button>
+  </div>
+  <div class="detay-govde">
+    <div class="detay-onizleme" id="detayOnizleme"></div>
+    <dl class="ozellikler" id="detayOz"></dl>
+  </div>
+</dialog>
+<script type="module" src="/assets/havuz.js"></script>
+</body>
+</html>

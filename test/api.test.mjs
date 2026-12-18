@@ -145,7 +145,7 @@ try {
     assert.equal(json.yon.kaynak, "kural");
     assert.equal(json.sayfalar[0].yon, "zanaat", "kahveci için kural: sıcak zanaat");
     assert.ok(json.sayfalar.every((sf) => Object.values(sf.picks).every((p) => ["kural", "tek", "ritim"].includes(p.kaynak))));
-    assert.equal(json.sayfalar[0].picks.grafik.id, "grafik_cubuk");
+    assert.match(json.sayfalar[0].picks.grafik.id, /^(grafik_cubuk|hyperui-grafik-2y)/, "uzun etiketler için yatay çubuk (Charts.css ya da Chart.js)");
     assert.equal(json.elestirmen.kaynak, "kural");
     jev.mode = "ok";
   });

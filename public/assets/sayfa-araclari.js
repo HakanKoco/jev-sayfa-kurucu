@@ -1,3 +1,4 @@
+import { CHARTJS } from "/shared/render.js";
 // Kurucunun iki arayüzünün (garaj ve gelişmiş) ortak kullandığı tarayıcı yardımcıları: önizleme çerçevesini ölçekleme,
 // indirilecek sayfadan kullanılmayan CSS'i atma, dosya adı.
 
@@ -48,7 +49,9 @@ export function kucult(html, doc) {
 
 /** İndirilen dosyada site içi görseller çalışsın diye mutlak adrese çevirir */
 export function mutlak(html) {
-  return html.replace(/(src|href)="\/(?!\/)/g, `$1="${location.origin}/`).replace(/url\(&quot;\/(?!\/)/g, `url(&quot;${location.origin}/`);
+  // Chart.js önizlemede sitenin kopyasından yüklenir; indirilen ya da yeni sekmede açılan sayfa sabit sürümlü CDN'i kullanır
+  return html
+    .replace(`<script src="${CHARTJS.yerel}"></script>`, `<script src="${CHARTJS.cdn}" integrity="${CHARTJS.sri}" crossorigin="anonymous"></script>`).replace(/(src|href)="\/(?!\/)/g, `$1="${location.origin}/`).replace(/url\(&quot;\/(?!\/)/g, `url(&quot;${location.origin}/`);
 }
 
 const TR = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
@@ -67,8 +70,8 @@ export function sekmedeAc(html) {
 }
 
 export async function cssYukle() {
-  const [tailwind, charts] = await Promise.all(["/bilesen/bilesenler.css", "/bilesen/charts/charts.min.css"].map((u) => fetch(u).then((r) => (r.ok ? r.text() : ""))));
-  return { tailwind, charts };
+  const [tailwind, charts, cizim] = await Promise.all(["/bilesen/bilesenler.css", "/bilesen/charts/charts.min.css", "/shared/grafik-cizim.js"].map((u) => fetch(u).then((r) => (r.ok ? r.text() : ""))));
+  return { tailwind, charts, cizim };
 }
 
 /** Kütüphane kaynak yolunu kısa gösterir: "src/components/oxbow/marketing/features/05.astro" → "features/05" */

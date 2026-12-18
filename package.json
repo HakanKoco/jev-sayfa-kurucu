@@ -9,8 +9,8 @@
     "mock": "node test/mocks.mjs",
     "havuz": "node scripts/havuz.mjs",
     "build:css": "node scripts/build-css.mjs",
-    "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs",
-    "test:e2e": "node test/e2e.test.mjs && node test/garaj.e2e.mjs"
+    "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs && node test/ekler.test.mjs && node test/havuz-katalog.test.mjs",
+    "test:e2e": "node test/e2e.test.mjs && node test/garaj.e2e.mjs && node test/havuz.e2e.mjs"
   },
   "devDependencies": {
     "@fontsource/anton": "^5.3.1",
@@ -30,7 +30,9 @@
     "@fontsource/source-serif-4": "^5.3.2",
     "@fontsource/young-serif": "^5.3.1",
     "@tailwindcss/cli": "^4.1.0",
+    "chart.js": "^4.6.3",
     "esbuild": "^0.25.12",
+    "hero-patterns": "^2.1.0",
     "linkedom": "^0.18.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

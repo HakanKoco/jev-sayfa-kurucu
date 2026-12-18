@@ -331,8 +331,8 @@ async function compose(content) {
 }
 async function loadCss() {
   if (!state.css) {
-    const [tailwind, charts] = await Promise.all(["/bilesen/bilesenler.css", "/bilesen/charts/charts.min.css"].map((u) => fetch(u).then((r) => (r.ok ? r.text() : ""))));
-    state.css = { tailwind, charts };
+    const [tailwind, charts, cizim] = await Promise.all(["/bilesen/bilesenler.css", "/bilesen/charts/charts.min.css", "/shared/grafik-cizim.js"].map((u) => fetch(u).then((r) => (r.ok ? r.text() : ""))));
+    state.css = { tailwind, charts, cizim };
   }
   return state.css;
 }

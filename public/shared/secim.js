@@ -7,20 +7,28 @@
 // Model metin yazmaz; her soru kodun hazırladığı sabit seçenekler arasında bir seçimdir.
 import { HAVUZ } from "./havuz.js";
 import { YONLER, YON_ADLARI } from "./yonler.js";
-import { contentStats, presentSections, SECTION_LABEL } from "./content.js";
+import { contentStats, presentSections, SECTION_LABEL, EK_BOLUMLER } from "./content.js";
+import { EKLER } from "./ekler.js";
 
 export const GRAFIK_ADAY = [
   { id: "grafik_sutun", bolum: "grafik", kutuphane: "Charts.css", kaynak: "Column chart", ad: "Dikey sütunlar" },
   { id: "grafik_cubuk", bolum: "grafik", kutuphane: "Charts.css", kaynak: "Bar chart", ad: "Yatay çubuklar" },
   { id: "grafik_alan", bolum: "grafik", kutuphane: "Charts.css", kaynak: "Area chart", ad: "Alan grafiği" },
 ];
-export const byId = Object.fromEntries([...HAVUZ, ...GRAFIK_ADAY].map((c) => [c.id, c]));
+export const byId = Object.fromEntries([...HAVUZ, ...GRAFIK_ADAY, ...EKLER].map((c) => [c.id, c]));
+/** Bir bölümün bütün bileşenleri: grafikte Charts.css ve HyperUI'nin Chart.js kartları, ek bloklarda HyperUI */
+export function havuzu(sec) {
+  if (sec === "grafik") return [...GRAFIK_ADAY, ...EKLER.filter((c) => c.bolum === "grafik")];
+  if (EK_BOLUMLER.includes(sec)) return EKLER.filter((c) => c.bolum === sec);
+  return HAVUZ.filter((c) => c.bolum === sec);
+}
 const LISTELI = ["ozellikler", "adimlar", "rakamlar", "fiyatlar", "sss", "yorumlar", "ekip", "galeri"];
 export const MIN_GUVEN = 0.4;
 
 // ---------------------------------------------------------------- bileşenin kısa tarifi (Jev'e ve arayüze)
 export function tarif(c) {
-  if (c.bolum === "grafik") return c.ad;
+  if (c.bolum === "grafik") return `${c.ad}${c.oz?.yerlesim === "yan" ? ", başlık yanında" : c.oz?.yerlesim === "ust" ? ", başlık üstünde" : ""}${c.kutuphane === "Charts.css" ? ", JavaScript'siz sade çizim" : ""}`;
+  if (EK_BOLUMLER.includes(c.bolum)) return c.ad;
   const o = c.oz;
   const p = [];
   const boy = o.baslikBoyu >= 6 ? "çok büyük başlık" : o.baslikBoyu === 5 ? "büyük başlık" : "";
@@ -66,8 +74,17 @@ export function uygun(c, sec, content, s) {
   if (sec === "grafik") {
     if (c.id === "grafik_sutun" && s.grafik.enUzunEtiket > 14) return "etiketler sütun altına sığmayacak kadar uzun";
     if (c.id === "grafik_alan" && s.grafik.sayi < 3) return "alan grafiği için en az 3 değer gerekiyor";
+    const m = c.grafik;
+    if (m) {
+      if (m.seri === 2 && !s.grafik.ikiSeri) return "iki seri (karşılaştırma ya da hedef) gerekiyor";
+      if (m.pay && s.grafik.sayi > 8) return "8'den fazla dilim okunmaz";
+      if (m.tur === "radar" && s.grafik.sayi < 3) return "radar için en az 3 değer gerekiyor";
+      if (m.tur === "line" && s.grafik.sayi < 3) return "çizgi için en az 3 değer gerekiyor";
+      if (m.tur === "bar" && !m.secenek?.yatay && s.grafik.enUzunEtiket > 14) return "etiketler sütun altına sığmayacak kadar uzun";
+    }
     return true;
   }
+  if (EK_BOLUMLER.includes(sec)) return true;
   const o = c.oz;
   const d = c.destek;
   const gorselVar = sec === "giris" ? Boolean(content.giris.gorsel) : sec === "cagri" ? Boolean(content.cagri?.gorsel) : false;
@@ -93,10 +110,25 @@ export function uygun(c, sec, content, s) {
 /** Yön tercihlerine ve içeriğe uyum puanı (kural; Jev cevap veremezse ve aday sıralamada kullanılır) */
 export function puan(c, sec, yonAd, content, s) {
   if (sec === "grafik") {
-    if (c.id === "grafik_alan") return s.grafik.zamanSerisi ? 3 : 0.5;
-    if (c.id === "grafik_cubuk") return s.grafik.enUzunEtiket > 12 ? 2.5 : 1;
-    return 1.5;
+    const g = s.grafik;
+    const m = c.grafik;
+    if (!m) { // Charts.css: JavaScript'siz, sade
+      if (c.id === "grafik_alan") return g.zamanSerisi ? 2.5 : 0.5;
+      if (c.id === "grafik_cubuk") return g.enUzunEtiket > 12 ? 2 : 0.5;
+      return 1;
+    }
+    let p = 1.5;
+    if (g.zamanSerisi && (m.tur === "line" || m.tur === "sparkline")) p += 2;
+    if (g.payGibi && m.pay) p += 2.5;
+    if (!g.payGibi && m.pay) p -= 1.5; // toplamı anlamsız sayılar pasta dilimi olmaz
+    if (g.enUzunEtiket > 12 && m.secenek?.yatay) p += 2;
+    if (g.ikiSeri && m.seri === 2) p += 2;
+    if (m.kpi) p -= 0.5;
+    const t = YONLER[yonAd]?.tercih || {};
+    if (c.oz?.yerlesim === "yan" && t.bolunmus) p += 0.4;
+    return Math.round(p * 100) / 100;
   }
+  if (EK_BOLUMLER.includes(sec)) return c.oz?.neo ? (yonAd === "oyunbaz" || yonAd === "afis" ? 1.5 : -1) : 1;
   const t = YONLER[yonAd].tercih;
   const o = c.oz;
   let p = 0;
@@ -121,7 +153,7 @@ export function puan(c, sec, yonAd, content, s) {
 
 /** Bir yön için bir bölümün aday kısa listesi: uygunlar puana göre, farklı yerleşimler öne çıkacak şekilde */
 export function kisaListe(sec, yonAd, content, s, k = 5) {
-  const havuz = sec === "grafik" ? GRAFIK_ADAY : HAVUZ.filter((c) => c.bolum === sec);
+  const havuz = havuzu(sec);
   const elenen = [];
   const uygunlar = [];
   for (const c of havuz) {
@@ -352,7 +384,7 @@ export function listeler(content, s, secs, yonler) {
  * bölüme uyan diğer parçalar "daha fazla" listesinde kural puanına göre durur.
  */
 export function garajAdaylari(sec, yonAd, content, s, k = 12) {
-  const havuz = sec === "grafik" ? GRAFIK_ADAY : HAVUZ.filter((c) => c.bolum === sec);
+  const havuz = havuzu(sec);
   const uygunlar = havuz
     .filter((c) => uygun(c, sec, content, s) === true)
     .map((c) => ({ id: c.id, puan: puan(c, sec, yonAd, content, s), tarif: tarif(c) }))

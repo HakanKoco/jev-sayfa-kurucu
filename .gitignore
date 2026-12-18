@@ -3,3 +3,4 @@ test/out/
 .vercel/
 .env
 .env*.local
+scratch/

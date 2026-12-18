@@ -187,6 +187,51 @@ function iconFor(el, i, opts) {
 }
 
 const FILL = {
+  grafikJs,
+  butonlar(root, c) {
+    buton(role(root, "buton1"), c.butonlar.birincil, "butonlar.birincil");
+    buton(role(root, "buton2"), c.butonlar.ikincil, "butonlar.ikincil");
+  },
+  ayirici(root, c) {
+    setText(role(root, "baslik"), c.ayirici.baslik, "ayirici.baslik");
+  },
+  baslikBlok(root, c) {
+    head(root, c.baslikBlok, "baslikBlok");
+    asLink(role(root, "dugme1"), c.baslikBlok.birincil, "baslikBlok.birincil");
+    asLink(role(root, "dugme2"), c.baslikBlok.ikincil, "baslikBlok.ikincil");
+  },
+  duyuru(root, c) {
+    const d = c.duyuru;
+    setText(role(root, "metin"), d.metin, "duyuru.metin");
+    const a = role(root, "baglanti");
+    if (a && d.baglanti) { a.before(root.ownerDocument.createTextNode(" ")); buton(a, d.baglanti, "duyuru.baglanti"); } else a?.remove();
+  },
+  ilerleme(root, c) {
+    const b = c.ilerleme;
+    head(root, b, "ilerleme");
+    fillList(root, b.liste, (el, x, i) => {
+      const cubuk = el.hasAttribute("data-cubuk") ? el : role(el, "o-cubuk");
+      el.removeAttribute("data-cubuk");
+      if (cubuk) { cubuk.setAttribute("aria-valuenow", String(x.deger)); cubuk.setAttribute("aria-label", x.etiket); }
+      const etiket = role(el, "o-etiket");
+      const deger = role(el, "o-deger");
+      if (etiket) setText(etiket, x.etiket, `ilerleme.liste.${i}.etiket`);
+      setText(deger, etiket ? `%${x.deger}` : `${x.etiket}: %${x.deger}`);
+      const dolu = role(el, "o-dolu");
+      if (dolu) dolu.setAttribute("style", `width: ${x.deger}%`);
+      const halka = role(el, "o-halka");
+      if (halka) { const cevre = 2 * Math.PI * Number(halka.getAttribute("r") || 45); halka.setAttribute("stroke-dasharray", `${((cevre * x.deger) / 100).toFixed(1)} ${cevre.toFixed(1)}`); }
+    });
+  },
+  zaman(root, c) {
+    const z = c.zaman;
+    head(root, z, "zaman");
+    fillList(root, z.liste, (el, x, i) => {
+      setText(role(el, "o-tarih"), x.tarih, `zaman.liste.${i}.tarih`);
+      setText(role(el, "o-baslik"), x.baslik, `zaman.liste.${i}.baslik`);
+      setText(role(el, "o-metin"), x.metin, `zaman.liste.${i}.metin`);
+    });
+  },
   ust(root, c) {
     const logo = role(root, "logo");
     if (logo) {
@@ -379,6 +424,60 @@ const FILL = {
     return sorun;
   },
 };
+// ---------------------------------------------------------------- ek bileşenler (HyperUI): tuval ve grafikler
+const sayiYaz = (v, birim) => {
+  const t = Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  return !birim ? t : birim === "%" ? `%${t}` : `${t} ${birim}`;
+};
+/** Düğme bloğundaki bağlantı: kütüphanenin ok simgeleri kalır (data-keep), yazı yuvasına etiket yazılır */
+function buton(el, link, yol) {
+  if (!el) return;
+  if (!link || !link.etiket) { el.remove(); return; }
+  el.setAttribute("href", link.adres || "#");
+  setText(el, link.etiket, `${yol}.etiket`);
+}
+/** Grafik kartı (Chart.js): başlıklar, tuvale çizim verisi ve ekran okuyucular için veri tablosu */
+function grafikJs(root, c, opts) {
+  const g = c.grafik;
+  const m = opts.grafik || {};
+  head(root, g, "grafik");
+  const iki = m.seri === 2 && g.veriler.every((x) => Number.isFinite(x.deger2));
+  const seriAd = (i) => g.seriler?.[i] || (i === 0 ? g.kartBaslik || g.baslik || "Değer" : m.hedef ? "Hedef" : "Önceki dönem");
+  const kartBaslik = g.kartBaslik || g.seriler?.[0] || g.baslik || "Grafik";
+  setText(role(root, "kart-baslik"), kartBaslik, g.kartBaslik ? "grafik.kartBaslik" : null);
+  const son = g.veriler[g.veriler.length - 1];
+  setText(role(root, "kpi-deger"), sayiYaz(son.deger, g.birim));
+  const veri = {
+    tur: m.tur, secenek: m.secenek || {}, birim: g.birim || "",
+    etiketler: g.veriler.map((x) => x.etiket),
+    seriler: [{ ad: seriAd(0), degerler: g.veriler.map((x) => x.deger) }],
+  };
+  if (iki) veri.seriler.push({ ad: seriAd(1), degerler: g.veriler.map((x) => x.deger2) });
+  const tuval = role(root, "tuval");
+  if (tuval) {
+    tuval.setAttribute("data-grafik", JSON.stringify(veri));
+    tuval.setAttribute("aria-label", `${kartBaslik}${m.ad ? `, ${m.ad.toLocaleLowerCase("tr")}` : ""}`);
+  }
+  const tablo = role(root, "tablo");
+  if (tablo) {
+    const doc = root.ownerDocument;
+    const el = (t, x, a) => { const e = doc.createElement(t); if (x != null) e.textContent = x; for (const [k, v] of Object.entries(a || {})) e.setAttribute(k, v); return e; };
+    const cap = tablo.querySelector("caption"); if (cap) cap.textContent = kartBaslik;
+    const thead = tablo.querySelector("thead");
+    const tr = el("tr");
+    tr.append(el("th", "", { scope: "col" }), ...veri.seriler.map((x) => el("th", x.ad, { scope: "col" })));
+    thead?.replaceChildren(tr);
+    tablo.querySelector("tbody")?.replaceChildren(...g.veriler.map((x, i) => {
+      const r = el("tr");
+      r.append(el("th", x.etiket, { scope: "row" }), ...veri.seriler.map((sr) => el("td", sayiYaz(sr.degerler[i], g.birim))));
+      return r;
+    }));
+  }
+  const sorun = [];
+  if (m.seri === 2 && !iki) sorun.push("bu grafik iki seri ister");
+  return sorun;
+}
+
 function head(root, s, sec) {
   setHeading(role(root, "baslik"), s.baslik || "", "", `${sec}.baslik`);
   setText(role(root, "metin"), s.metin, `${sec}.metin`);

@@ -40,9 +40,16 @@ Garaj tarayıcıda kaldığı yerden devam eder. **Gelişmiş** (`/gelismis`) il
 | Adımlar | 11 | Yorumlar | 13 |
 | Rakamlar | 8 | Ekip | 17 |
 | Galeri | 5 | Alt bilgi | 26 |
-| Grafik | 3 tür (Charts.css) | | |
+| Grafik | 26 (23 Chart.js kartı, 3 Charts.css) | Başlık blokları | 4 |
+| Düğmeler | 10 | Duyuru şeritleri | 6 |
+| Ayırıcılar | 6 | İlerleme çubukları | 4 |
+| Zaman çizelgeleri | 3 | Desenler (zemin dokusu) | 20 |
+
+Toplam 279 parça. Hepsi **`/havuz`** sayfasında canlı önizlemeleriyle görülebilir: türe, kütüphaneye ve aramaya göre süzülür, istenen tasarım yönünde çizilir; bir parçaya tıklayınca büyük hâli ve Jev'in onu hangi bilgilerle seçtiği (tarif, ne zaman öne çıktığı, kaynak dosya) açılır.
 
 Kütüphaneler: HyperUI, Meraki UI, Oxbow UI, Tailblocks, Wicked Blocks, Mamba UI; hepsi MIT lisanslı. 436 ham bölümden 200'ü kalite kapısını ve elle incelemeyi geçti. Görsel alanı olmayan bölümlerde fotoğrafa dayanan yerleşimler ve budanınca boşluk bırakan büyük görselli bileşenler havuza alınmadı.
+
+Grafikler HyperUI'nin grafik kartlarından (application/charts) gelir ve **Chart.js 4.6.3** (MIT) ile çizilir: çizgi, dolgulu alan, dikey/yatay/yığılmış çubuk, çubuk + hedef çizgisi, halka, pasta, kutup alanı, radar ve kıvılcım çizgisi; her biri başlık üstünde ve başlık yanında iki yerleşimde. Veri ayrıca ekran okuyucular için bir tabloda durur. Önizlemede Chart.js sitenin kendi kopyasından, indirilen sayfada sabit sürümlü CDN'den (bütünlük özetiyle) yüklenir. JavaScript istemeyenler için üç Charts.css grafiği havuzda kalır. Desenler Hero Patterns'tan (Steve Schoger, CC BY 4.0) gelir.
 
 ### Tasarım yönleri
 
@@ -101,7 +108,7 @@ Jev'e ulaşılamazsa aynı sorular Gemini'ye sorulur; o da yoksa her adım kural
 - **Claude (Anthropic):** Kodun, testlerin, arayüzün, "Nasıl çalışır?" sayfasının ve bu README'nin taslağı Claude ile sohbet içinde yazıldı.
 - **Jev (TypeSafe AI):** Çalışma anında bileşen seçimini yapan model.
 - **Gemini (Google):** Jev'e ulaşılamadığında aynı soruları yanıtlayan yedek model.
-- **Bileşenler:** HyperUI (Mark Mead), Meraki UI (Khatab Wedaa), Oxbow UI (Unwrapped / Michael Andreuzza), Tailblocks (Mert Cukuren), Wicked Blocks (Michael Andreuzza), Mamba UI, Charts.css (Rami Yushuvaev); hepsi MIT. Lisans metinleri `public/bilesen/havuz/<kütüphane>/LICENSE.txt`, sürümler ve yapılan değişiklikler `public/bilesen/KAYNAKLAR.md` dosyasında. Kullanım koşulları "site kurucu" kullanımını kısıtlayan kütüphaneler (Preline, TailGrids, Tailwind Plus, FlyonUI) bilerek alınmadı.
+- **Bileşenler:** HyperUI (Mark Mead), Meraki UI (Khatab Wedaa), Oxbow UI (Unwrapped / Michael Andreuzza), Tailblocks (Mert Cukuren), Wicked Blocks (Michael Andreuzza), Mamba UI, Charts.css (Rami Yushuvaev), Chart.js (Chart.js katkıcıları); hepsi MIT. Desenler: Hero Patterns (Steve Schoger, CC BY 4.0), npm paketi hero-patterns (MIT). Havuz sayfasındaki örnek fotoğraflar kodla üretilmiş soyut yer tutuculardır. Lisans metinleri `public/bilesen/havuz/<kütüphane>/LICENSE.txt`, sürümler ve yapılan değişiklikler `public/bilesen/KAYNAKLAR.md` dosyasında. Kullanım koşulları "site kurucu" kullanımını kısıtlayan kütüphaneler (Preline, TailGrids, Tailwind Plus, FlyonUI) bilerek alınmadı.
 - **Yazı tipleri:** 16 yazı tipi, hepsi SIL Open Font License, Google Fonts üzerinden yüklenir.
 - **Benim kararlarım:** Hocanın isteği doğrultusunda aracı Güven Katmanı'ndan ayrı bir proje yapmak; içeriği form ile almak; şimdilik yalnızca ana sayfayla sınırlamak; ilk sürümün "çalışıyor ama göze hitap etmiyor" olduğunu görüp tasarım yönü + büyük havuz + üç aday sayfa + Jev eleştirmen yaklaşımını ve altı kütüphanenin tamamını seçmek.
 

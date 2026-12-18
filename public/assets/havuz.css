@@ -1,0 +1,49 @@
+/* Bileşen havuzu: süzgeç, kartlar ve büyük önizleme */
+.havuz { max-width: 1320px; margin: 0 auto; padding: 28px 20px 64px; }
+.havuz-ust h1 { font: 600 32px/1.15 var(--baslik); margin: 0 0 8px; }
+.havuz-ust .lead { color: var(--soluk); max-width: 72ch; margin: 0 0 18px; }
+
+.suzgec { position: sticky; top: 0; z-index: 5; background: var(--zemin, #f6f7f4); padding: 10px 0 12px; border-bottom: 1px solid var(--cizgi); }
+.kategoriler { display: flex; flex-wrap: wrap; gap: 6px; }
+.kategoriler button { border: 1px solid var(--cizgi); background: var(--yuzey); border-radius: 999px; padding: 5px 11px; font: 500 13px/1.2 inherit; cursor: pointer; color: inherit; }
+.kategoriler button[aria-pressed="true"] { background: var(--murekkep); color: var(--yuzey); border-color: var(--murekkep); }
+.kategoriler button small { opacity: .65; font-variant-numeric: tabular-nums; margin-left: 3px; }
+.suzgec-alt { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; margin-top: 10px; }
+.suzgec-alt label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
+.suzgec-alt input, .suzgec-alt select { font: 400 14px/1.2 inherit; padding: 7px 9px; border: 1px solid var(--cizgi); border-radius: 6px; background: var(--yuzey); min-width: 200px; }
+.suzgec-alt .sayi { color: var(--soluk); font-size: 13px; margin-left: auto; }
+
+.kartlar { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.kart-b { border: 1px solid var(--cizgi); border-radius: 10px; background: var(--yuzey); overflow: hidden; display: flex; flex-direction: column; }
+.kart-b > button { all: unset; cursor: pointer; display: flex; flex-direction: column; height: 100%; }
+.kart-b > button:focus-visible { outline: 3px solid var(--vurgu); outline-offset: -3px; border-radius: 10px; }
+.kucuk { position: relative; height: 210px; overflow: hidden; background: #fff; border-bottom: 1px solid var(--cizgi); }
+.kucuk iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 1100px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.kucuk .yukleniyor { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soluk); font-size: 13px; }
+.kucuk.desen { background-repeat: repeat; }
+.kart-b .bilgi { padding: 10px 12px 12px; display: grid; gap: 3px; }
+.kart-b .bilgi b { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.kart-b .bilgi small { color: var(--soluk); font-size: 12.5px; }
+.kart-b .rozetler { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.kart-b .rozetler span { font-size: 11.5px; border: 1px solid var(--cizgi); border-radius: 999px; padding: 1px 7px; color: var(--soluk); }
+.kart-b .rozetler span.grafik { border-color: color-mix(in oklab, var(--vurgu), transparent 40%); color: var(--vurgu); }
+.bos { color: var(--soluk); padding: 40px 0; }
+
+.detay { width: min(1180px, 96vw); max-height: 92vh; border: 0; border-radius: 12px; padding: 0; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.detay::backdrop { background: rgba(20,24,32,.55); }
+.detay-ust { display: flex; justify-content: space-between; gap: 16px; align-items: start; padding: 16px 20px; border-bottom: 1px solid var(--cizgi); position: sticky; top: 0; background: var(--yuzey); z-index: 1; }
+.detay-ust h2 { margin: 0; font: 600 20px/1.25 var(--baslik); }
+.detay-govde { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; padding: 18px 20px 22px; }
+@media (max-width: 860px) { .detay-govde { grid-template-columns: 1fr; } }
+.detay-onizleme { position: relative; overflow: hidden; border: 1px solid var(--cizgi); border-radius: 8px; background: #fff; min-height: 200px; }
+.detay-onizleme iframe { position: absolute; top: 0; left: 0; width: 1280px; border: 0; transform-origin: 0 0; }
+.ozellikler { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: 13.5px; align-content: start; }
+.ozellikler dt { font-weight: 600; }
+.ozellikler dd { margin: 0; color: var(--soluk); }
+@media (prefers-reduced-motion: no-preference) { .kart-b { transition: box-shadow .15s; } .kart-b:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); } }
+.kartlar > .grup { grid-column: 1 / -1; margin-top: 18px; }
+.kartlar > .grup:first-child { margin-top: 0; }
+.grup h2 { font: 600 21px/1.2 var(--baslik); margin: 0; }
+.grup h2 small { font: 500 14px/1 var(--govde); color: var(--soluk); margin-left: 6px; }
+.grup p { margin: 4px 0 0; color: var(--soluk); max-width: 72ch; font-size: 14px; }
+.kart-b .bilgi b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

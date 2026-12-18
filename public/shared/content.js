@@ -17,7 +17,16 @@ export const SECTION_LABEL = {
   sss: "Sık sorulanlar",
   cagri: "Çağrı",
   alt: "Alt bilgi",
+  // tuvalde kullanılan ek bloklar (HyperUI)
+  butonlar: "Düğmeler",
+  ayirici: "Ayırıcı",
+  baslikBlok: "Başlık",
+  duyuru: "Duyuru şeridi",
+  ilerleme: "İlerleme çubukları",
+  zaman: "Zaman çizelgesi",
 };
+/** Tuvalin ek blokları (tek sayfalık içerik modelinde yoklar; tuvalde blok başına içerikle kullanılır) */
+export const EK_BOLUMLER = ["butonlar", "ayirici", "baslikBlok", "duyuru", "ilerleme", "zaman"];
 
 const LIMITS = { short: 80, title: 140, text: 600, list: 12, links: 8, features: 8, tierFeatures: 10 };
 
@@ -94,11 +103,15 @@ export function validateContent(raw) {
         const deger = parseNum(x.deger);
         if (!etiket) throw new ContentError("Grafikteki her değerin bir etiketi olmalı.");
         if (!Number.isFinite(deger)) throw new ContentError(`Grafikte "${etiket}" için değer sayı olmalı (ör. 120, 1.250 ya da 12,5).`);
-        return { etiket, deger };
+        // ikinci seri (karşılaştırma ya da hedef) isteğe bağlı
+        const d2 = x.deger2 == null || x.deger2 === "" ? null : parseNum(x.deger2);
+        return Number.isFinite(d2) ? { etiket, deger, deger2: d2 } : { etiket, deger };
       });
     if (veriler.length < 2) return null;
     if (veriler.some((x) => x.deger < 0)) throw new ContentError("Grafik değerleri negatif olamaz.");
-    return { baslik: str(g.baslik, LIMITS.title), metin: str(g.metin, 300), birim: str(g.birim, 12), veriler };
+    if (veriler.some((x) => x.deger2 < 0)) throw new ContentError("Grafik değerleri negatif olamaz.");
+    const seriler = arr(g.seriler, 2).map((x) => str(x, 40));
+    return { baslik: str(g.baslik, LIMITS.title), metin: str(g.metin, 300), birim: str(g.birim, 12), kartBaslik: str(g.kartBaslik, 80), seriler, veriler };
   })();
   c.fiyatlar = block(raw.fiyatlar, (x) => {
     if (!x || !str(x.ad, 40) || !str(x.fiyat, 30)) return null;
@@ -121,6 +134,20 @@ export function validateContent(raw) {
   c.cagri = k && str(k.baslik, LIMITS.title)
     ? { baslik: str(k.baslik, LIMITS.title), metin: str(k.metin, 300), birincil: link(k.birincil), ikincil: link(k.ikincil), not: str(k.not, 120), gorsel: safeImage(k.gorsel), gorsel_aciklama: str(k.gorsel_aciklama, 160) }
     : null;
+
+  // ---- tuvalin ek blokları
+  const bt = raw.butonlar;
+  c.butonlar = bt && link(bt.birincil) ? { birincil: link(bt.birincil), ikincil: link(bt.ikincil) } : null;
+  c.ayirici = raw.ayirici && typeof raw.ayirici === "object" ? { baslik: str(raw.ayirici.baslik, 80) } : null;
+  const bb = raw.baslikBlok;
+  c.baslikBlok = bb && str(bb.baslik, LIMITS.title) ? { baslik: str(bb.baslik, LIMITS.title), metin: str(bb.metin, 300), birincil: link(bb.birincil), ikincil: link(bb.ikincil) } : null;
+  const du = raw.duyuru;
+  c.duyuru = du && str(du.metin, 200) ? { metin: str(du.metin, 200), baglanti: link(du.baglanti) } : null;
+  c.ilerleme = block(raw.ilerleme, (x) => {
+    const d = parseNum(x?.deger);
+    return x && str(x.etiket, 60) && Number.isFinite(d) ? { etiket: str(x.etiket, 60), deger: Math.max(0, Math.min(100, Math.round(d))) } : null;
+  }, 6);
+  c.zaman = block(raw.zaman, (x) => (x && str(x.baslik, 80) ? { tarih: str(x.tarih, 30), baslik: str(x.baslik, 80), metin: str(x.metin, 300) } : null), 8);
 
   const a = raw.alt || {};
   c.alt = {
@@ -165,6 +192,9 @@ export function contentStats(c) {
       sayi: v.length,
       enUzunEtiket: Math.max(...v.map((x) => x.etiket.length)),
       zamanSerisi: v.filter((x) => ZAMAN.test(x.etiket)).length >= Math.ceil(v.length * 0.7),
+      ikiSeri: v.every((x) => Number.isFinite(x.deger2)),
+      // pay dağılımı gibi mi? birim yüzde ya da toplam 100'e yakın
+      payGibi: c.grafik.birim === "%" || Math.abs(v.reduce((a, x) => a + x.deger, 0) - 100) <= 2,
     };
   }
   if (c.fiyatlar) {

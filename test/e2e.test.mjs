@@ -56,7 +56,7 @@ try {
     assert.equal(await p.locator("#picks .aday .rozet").count(), 1, `${preset}: Jev'in önerisi işaretli`);
     assert.doesNotMatch(await p.textContent("#picks"), /\bnull\b|undefined|NaN/);
     assert.doesNotMatch(await p.evaluate(() => document.querySelector("#form").innerText), /\bnull\b|undefined|NaN/, `${preset}: formda boş değer yazısı`);
-    if (preset === "fatura" || preset === "kafe") assert.match(html, /class="charts-css/);
+    if (preset === "fatura" || preset === "kafe") assert.match(html, /class="charts-css|data-grafik=/, `${preset}: grafik (Charts.css ya da Chart.js)`);
     assert.match(html, /<body data-yon="(editoryal|zanaat|teknik|oyunbaz|sakin|afis|dogal|kurumsal)">/);
     // Oluşturulan sayfa: tamamının ekran görüntüsü ve taşma kontrolü (ayrı sekmede, gerçek genişlikte)
     const g = await browser.newPage({ viewport: { width: 1280, height: 900 } });
