@@ -10,6 +10,12 @@
 - Mamba UI (MIT, Copyright (c) 2020 Mamba UI), github.com/Microwawe/mamba-ui, commit de03932581585acb38adb6039ce2cae7e57cd619: 26 bileşen
 - Charts.css (MIT, Copyright (c) 2020 Rami Yushuvaev), github.com/ChartsCSS/charts.css, commit b06dd4e756c49db44f9e0543ec2468dc65d70d96: charts.min.css
 
+Ek parçalar (bileşen havuzu sayfası, otomatik tasarımlardaki grafikler ve tuval):
+
+- HyperUI (aynı commit), `havuz/hyperui-ek/`: 56 parça. application/charts (grafik kartları; her biri başlık üstünde ve başlık yanında iki yerleşimde), marketing/buttons, neobrutalism/buttons, application/dividers, page-headers, marketing/announcements, application/progress-bars, application/timelines. Üretim: `node scripts/ekler.mjs`; liste `public/shared/ekler.js`.
+- Chart.js 4.6.3 (MIT, Copyright (c) 2014-2024 Chart.js Contributors), github.com/chartjs/Chart.js, npm `chart.js@4.6.3`: `chartjs/chart.umd.min.js` (lisans `chartjs/LICENSE.md`). İndirilen sayfalar aynı sürümü jsDelivr'den bütünlük özetiyle yükler. Grafik kartlarındaki çizim ayarları `public/shared/grafik-cizim.js` içinde yazıldı.
+- Hero Patterns (CC BY 4.0, Steve Schoger), heropatterns.com, npm `hero-patterns@2.1.0` (MIT, Alec Lomas): 20 desen, `public/shared/desenler.js` (`node scripts/desenler.mjs`). 16 KB'tan büyük desenler alınmadı.
+
 ## Bileşenlerde yapılan değişiklikler
 
 - Yalnızca açık tema alındı: `dark:` sınıfları, betikler, Alpine.js ve Angular öznitelikleri, formlar ve dekoratif bulanık lekeler ile gradyanlar çıkarıldı.

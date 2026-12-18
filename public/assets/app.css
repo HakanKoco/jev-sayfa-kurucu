@@ -73,7 +73,9 @@ a { color: var(--vurgu); }
   .brand span { display: none; }
   .brand b { font-size: 17px; white-space: nowrap; }
   .bar { padding: 0 14px; }
-  .links { gap: 12px; font-size: 13px; }
+  .links { gap: 12px; font-size: 13px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .links a[href^="https://github.com"] { display: none; }
+  .brand { flex: none; }
 }
 
 /* ---------- form ---------- */

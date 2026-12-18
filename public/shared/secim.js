@@ -89,7 +89,11 @@ export function uygun(c, sec, content, s) {
     }
     return true;
   }
-  if (EK_BOLUMLER.includes(sec)) return true;
+  if (EK_BOLUMLER.includes(sec)) {
+    // "iki düğme" diye tarif edilen parça tek düğmeyle yarım kalır
+    if (/iki düğme/.test(c.ad || "") && !content[sec]?.ikincil) return "iki düğme ister; tek düğme var";
+    return true;
+  }
   const o = c.oz;
   const d = c.destek;
   const gorselVar = sec === "giris" ? Boolean(content.giris.gorsel) : sec === "cagri" ? Boolean(content.cagri?.gorsel) : false;
@@ -263,7 +267,7 @@ export function kuralYonleri(content) {
   return p.sort((a, b) => b[1] - a[1]).map(([k]) => k);
 }
 
-const ZEMIN_ALT = { editoryal: "a", zanaat: "b", teknik: "koyu", oyunbaz: "b", sakin: "b", afis: "koyu", dogal: "b", kurumsal: "koyu" };
+export const ZEMIN_ALT = { editoryal: "a", zanaat: "b", teknik: "koyu", oyunbaz: "b", sakin: "b", afis: "koyu", dogal: "b", kurumsal: "koyu" };
 
 /** Bir yön için sayfa kurar: Jev'in seçimleri + ritim kuralları + zeminler + özgünlük puanı */
 export function sayfaKur(i, yon, content, s, listeler, answers) {

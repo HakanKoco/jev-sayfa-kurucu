@@ -42,6 +42,7 @@
   </a>
   <nav class="links" aria-label="Site">
     <a href="/">Garaja dön</a>
+    <a href="/tuval">Tuval</a>
     <a href="/havuz">Bileşen havuzu</a>
     <a href="https://github.com/HakanKoco/jev-sayfa-kurucu">Kaynak kod</a>
   </nav>
@@ -54,7 +55,8 @@
   <ol class="flow">
     <li><b>Ad ve tek cümle.</b> Cümlen sayfanın girişinde senin açıklaman olarak durur. Ana başlık ve diğer yazılar işinin türüne göre hazırlanmış sabit örnek metinlerdir; bunları model yazmaz, sarı çizgiyle işaretlenir.</li>
     <li><b>Birinci soru turu.</b> Jev'e tek istekte üç şey sorulur: işin on türden hangisi olduğu, altı bölümün (özellikler, adımlar, rakamlar, fiyatlar, sık sorulanlar, çağrı) her biri için "girsin mi, girmesin mi" ve sekiz tasarım yönünden hangisi. Jev her seçeneğe bir olasılık verir; bölüm, "girsin" olasılığı %50 ve üstündeyse sayfaya girer.</li>
-    <li><b>İkinci soru turu.</b> Seçilen yönde her bölüm için uygun parçalar Jev'e sorulur; her bölümde Jev'in ilk sıradaki parçası takılır.</li>
+    <li><b>İkinci soru turu.</b> İş türü ve yön belli olunca Jev, işin türüne göre hazırlanmış üç örnek grafik konusundan birini (ör. kahveci için "saatlere göre yoğunluk", "satışların dağılımı", "aylara göre misafir") ve yöne yakışan zemin desenlerinden birini seçer. Grafiğin sayıları örnektir ve işaretlenir.</li>
+    <li><b>Üçüncü soru turu.</b> Seçilen yönde her bölüm için uygun parçalar Jev'e sorulur; her bölümde Jev'in ilk sıradaki parçası takılır. Grafikte türü verinin biçimi belirler: zaman sırası çizgi ya da çubuk, toplamı 100 olan pay dağılımı halka ya da pasta, uzun etiketler yatay çubuk olur; uymayan tür hiç aday olmaz.</li>
     <li><b>Jev'in sayfası.</b> Bütün kararlar olasılıklarıyla listelenir. Sayfayı hemen indirebilir, işin türü yanlışsa değiştirebilir ya da garajda düzeltebilirsin. Hiçbir şeyi değiştirmeden indirilen dosyada "Bütün seçimleri Jev yaptı" yazar.</li>
   </ol>
 
@@ -66,6 +68,16 @@
     <li><b>Bitir.</b> Sayfayı tek bir HTML dosyası olarak indirirsin. Bütün içeriği formda görmek, galeri ya da ekip eklemek için <a href="/gelismis">Gelişmiş</a> kurucuya geçebilirsin.</li>
   </ol>
   <p>Jev parçaları birbirinden farklı tariflerle görür ("2 sütunlu ızgara, kartsız" gibi). Aynı tarifli iki parça arasında seçim yapılamayacağı için Jev'e her bölümde en fazla on iki farklı tarif sorulur; bölüme uyan diğer parçalar "Daha fazla göster" listesinde kurallara göre sıralanır.</p>
+
+  <h2>Tuval: yaz, Jev kursun</h2>
+  <p><a href="/tuval">Tuval</a> boş bir sayfayla başlar. Ne istediğini yazarsın: "bir menü, bir giriş ve bir grafik ekle", "girişin altına “Hemen ara” yazan bir buton ekle", "grafiği pasta yap", "grafiğin verisi: Ocak 120, Şubat 150". Yazdığın her şey deterministik bir işleme dönüşür:</p>
+  <ol class="flow">
+    <li><b>Kelimeler önce.</b> Sabit kurallar yazıyı komutlara böler ve her komutta eylemi (ekle, sil, taşı, değiştir, yazıyı ya da veriyi değiştir, yön), bloğun türünü (20 tür), yerini ("girişin altına", "en üste"), hedefini ("grafiği"), istenen grafik türünü ("halka"), stili ("ortalanmış", "koyu") bulur. Tırnak içindeki yazı aynen kullanılır, sayılar grafik verisi olur. Yer söylenmemişse blok sayfanın sonuna gider.</li>
+    <li><b>Jev belirsizlikte.</b> Kuralların bulamadığını Jev sabit seçenekler arasından seçer ("ziyaretçiler bize kolayca ulaşabilsin" → Çağrı). Kelimeyle bulunan bir şeyi Jev değiştiremez. Defterde her kararın yanında kaynağı yazar: hangi kelime, Jev'in olasılığı ya da varsayılan.</li>
+    <li><b>Eleme.</b> Kod, bloğun içeriğine uymayan parçaları eler (ör. toplamı 100 olmayan veride pasta, zaman sırası olmayan veride çizgi), sonra istenen türe ve stile göre süzer. Kalanlar yönün tercihlerine göre puanlanır; birbirinden farklı tarifli en fazla on iki parça Jev'e sorulur.</li>
+    <li><b>Seçim ve gerekçe.</b> Jev her parçaya bir olasılık verir; en olası parça sayfaya konur. Gerekçe kodla yazılır: kaç parça uygundu, kaçı neden elendi, veri neden bu türe uyuyor, Jev'in olasılığı ve ikinci sıradaki parça. Sağdaki havuzda seçilen parça işaretli, Jev'e sorulanlar olasılıklarıyla, elenenler nedenleriyle görünür; istersen birini "Bunu kullan" ile kendin seçersin.</li>
+  </ol>
+  <p>Aynı yazı aynı sayfada hep aynı işleme dönüşür. Örnek kalan yazılar ve veriler işaretlenir; yorum bölümü uydurma yorum değil, gerçek yorum için yer tutucuyla gelir.</p>
 
   <h2>Neden tasarım yönü?</h2>
   <p>Yapay zekâ ile üretilmiş sitelerin birbirine benzemesinin nedeni çoğunlukla bileşenler değil, her yerde aynı olan varsayılanlardır: aynı sistem yazı tipi, aynı mor-mavi renk, her şeyin ortalanması, üç simgeli kart ızgarası, hep aynı zeminde tekrar eden bölümler. Bir tasarımcıyı ayıran şey tutarlı bir sanat yönüdür: yazı tipi seçimi, renk, köşe ve boşluk ritmi, neyin bilerek çıkarıldığı.</p>
@@ -90,10 +102,10 @@
   <p>Altı kütüphaneden 436 ham bölüm toplandı. Betikler, formlar, koyu tema sınıfları, gradyanlar ve dekoratif bulanık lekeler atıldı; içeriğin gireceği yerler otomatik işaretlendi; bileşenlerin özgün örnek metinleri silindi. Her bileşen farklı öğe sayılarıyla doldurularak sınandı; doldurulunca bozulanlar da kontak sayfalarında tek tek incelenip elendi.</p>
 
   <h3>Anahtarlar nerede?</h3>
-  <p>Jev ve Gemini anahtarları yalnızca sunucudaki ortam değişkenlerinde durur. Tarayıcı yalnızca <code>/api/compose</code> adresine içeriği gönderir ve seçimleri alır.</p>
+  <p>Jev ve Gemini anahtarları yalnızca sunucudaki ortam değişkenlerinde durur. Tarayıcı yalnızca <code>/api/compose</code> ve <code>/api/tuval</code> adreslerine içeriği gönderir ve seçimleri alır.</p>
 
   <h2>Bileşen havuzu</h2>
-  <p>Bölümlere ve kütüphanelere göre havuzdaki bileşen sayıları. Tablo, sitenin kullandığı havuz dosyasından oluşturulur.</p>
+  <p>Bütün parçaları canlı önizlemeleriyle <a href="/havuz">bileşen havuzu</a> sayfasında görebilirsin. Aşağıdaki tablo sayfa bölümlerinin kütüphanelere göre sayılarıdır; bunlara ek olarak HyperUI'den 23 Chart.js grafik kartı, 3 Charts.css grafiği, 33 ara blok (düğme, ayırıcı, başlık, duyuru, ilerleme, zaman çizelgesi) ve Hero Patterns'tan 20 desen var.</p>
   <div id="havuz"><p class="hint">Yükleniyor…</p></div>
 
   <h2>Kütüphaneler ve lisanslar</h2>
@@ -106,6 +118,8 @@
     <p><b>Mamba UI</b>: MIT lisansı. Angular şablonları açık tema değerleriyle düz HTML'e çevrildi. <a href="https://github.com/Microwawe/mamba-ui">github.com/Microwawe/mamba-ui</a></p>
     <p><b>Yazı tipleri</b>: Newsreader, Instrument Sans, Young Serif, Onest, Schibsted Grotesk, IBM Plex Sans, Bricolage Grotesque, Figtree, Cormorant Garamond, Jost, Anton, Archivo, Fraunces, Outfit, Source Serif 4, Hanken Grotesk. Hepsi SIL Open Font License, Google Fonts üzerinden; hepsinde Türkçe karakterler var.</p>
     <p><b>Charts.css</b>: Rami Yushuvaev, MIT lisansı. Yalnızca CSS ile çizilen grafikler; veriler gerçek bir HTML tablosu olarak durur, ekran okuyucular okuyabilir. <a href="https://github.com/ChartsCSS/charts.css">github.com/ChartsCSS/charts.css</a></p>
+    <p><b>Chart.js</b>: Chart.js katkıcıları, MIT lisansı. HyperUI grafik kartlarındaki çizgi, çubuk, halka, pasta, radar grafiklerini çizer. Önizlemede sitenin kopyasından, indirilen sayfada sabit sürümlü CDN'den bütünlük özetiyle yüklenir. <a href="https://github.com/chartjs/Chart.js">github.com/chartjs/Chart.js</a></p>
+    <p><b>Hero Patterns</b>: Steve Schoger, CC BY 4.0. Bölüm zeminlerine basılan desenler; npm paketi hero-patterns (MIT) üzerinden. <a href="https://heropatterns.com">heropatterns.com</a></p>
     <p><b>Tailwind CSS</b>: MIT lisansı. Bileşenlerin kullandığı sınıflar tek bir CSS dosyasına derlenir.</p>
   </div>
   <a class="back" href="/">Garaja dön</a>

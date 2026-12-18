@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuval · Jev Sayfa Kurucu</title>
+<meta name="description" content="Ne istediğini yaz, Jev bileşen havuzundan uygun parçayı seçip sayfaya koysun. Her seçim olasılığı ve gerekçesiyle açıklanır.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/havuz.css">
+<link rel="stylesheet" href="/assets/tuval.css">
+</head>
+<body>
+<a class="skip" href="#komut">Yazma alanına atla</a>
+<header class="bar">
+  <a class="brand" href="/" style="text-decoration:none;color:inherit">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="12" height="8" rx="1.5"/><rect x="17" y="5" width="12" height="8" rx="1.5" class="on"/><rect x="3" y="15" width="12" height="12" rx="1.5"/><rect x="17" y="15" width="12" height="5" rx="1.5"/><rect x="17" y="22" width="12" height="5" rx="1.5"/></svg>
+    <div><b>Jev Sayfa Kurucu</b><span>Tuval: yaz, Jev kursun</span></div>
+  </a>
+  <nav class="links" aria-label="Site">
+    <a href="/">Garaj</a>
+    <a href="/tuval" aria-current="page">Tuval</a>
+    <a href="/havuz">Bileşen havuzu</a>
+    <a href="/nasil-calisir">Nasıl çalışır?</a>
+  </nav>
+</header>
+
+<main class="tuval">
+  <section class="defter" aria-label="Niyet defteri">
+    <details class="site" id="siteBilgi">
+      <summary><span id="siteOzet">Site bilgisi</span></summary>
+      <label for="sMarka">Sitenin adı</label>
+      <input id="sMarka" maxlength="60" placeholder="Örn. Moda Kahve">
+      <label for="sIs">Ne iş yapıyorsun? <small>(örnek yazılar buna göre gelir)</small></label>
+      <input id="sIs" maxlength="240" placeholder="Örn. Kadıköy'de kahve dükkânı">
+    </details>
+    <ol class="gecmis" id="gecmis" aria-live="polite"></ol>
+    <form class="yaz" id="komutForm">
+      <label for="komut" class="sr-only">Ne istediğini yaz</label>
+      <textarea id="komut" rows="3" maxlength="600" placeholder="Ne istediğini yaz: “girişin altına bir grafik ekle: Ocak 120, Şubat 150”" autocomplete="off"></textarea>
+      <div class="yaz-alt">
+        <span class="hint">Enter ile uygula, Shift+Enter yeni satır. Tırnak içindeki yazı aynen kullanılır.</span>
+        <button type="submit" class="btn primary" id="uygula">Uygula</button>
+      </div>
+      <div class="ornekler" id="ornekler" aria-label="Örnek istekler"></div>
+    </form>
+  </section>
+
+  <section class="pane stage sahne" aria-label="Sayfanın canlı önizlemesi">
+    <div class="stagebar">
+      <div class="seg" role="radiogroup" aria-label="Önizleme genişliği">
+        <label><input type="radio" name="device" value="masaustu" checked><span>Masaüstü</span></label>
+        <label><input type="radio" name="device" value="mobil"><span>Mobil</span></label>
+      </div>
+      <span class="who" id="who">Bir bloğa tıkla: parçası ve neden seçildiği sağda görünür.</span>
+      <div class="row">
+        <button type="button" class="btn ghost" id="geriAl" disabled>Geri al</button>
+        <button type="button" class="btn ghost" id="ac" disabled>Yeni sekmede aç</button>
+        <button type="button" class="btn" id="indir" disabled>HTML indir</button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="frameBox" id="frameBox" hidden>
+        <iframe id="frame" title="Tuvaldeki sayfa" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+      <div class="bos-tuval" id="bosTuval">
+        <p class="bos-baslik">Tuval boş.</p>
+        <p>Soldan ne istediğini yaz. Jev bileşen havuzundan uygun parçayı seçip buraya koyar, neden seçtiğini de söyler.</p>
+      </div>
+    </div>
+  </section>
+
+  <aside class="havuz-panel" aria-label="Bileşen havuzu ve seçim gerekçesi">
+    <div class="hp-ust">
+      <h2>Bileşen havuzu</h2>
+      <p class="hint" id="hpOzet"></p>
+    </div>
+    <div class="neden" id="neden"></div>
+    <div class="hp-suzgec">
+      <label for="hpKategori">Tür</label>
+      <select id="hpKategori"></select>
+    </div>
+    <ul class="hp-liste" id="hpListe"></ul>
+  </aside>
+</main>
+<script type="module" src="/assets/tuval.js"></script>
+</body>
+</html>

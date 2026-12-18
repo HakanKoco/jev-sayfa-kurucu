@@ -165,6 +165,36 @@ try {
     jev.mode = "ok";
   });
 
+  await t("tuval: kelimelerle anlaşılan istek yalnızca parça seçimi için Jev'e gider; belirsiz istekte tür de sorulur", async () => {
+    env({ JEV_API_KEY: "test-jev", GEMINI_API_KEY: "" });
+    const tuval = (body) => fetch(`${B}/api/tuval`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    jev.requests = [];
+    const r1 = await tuval({ komut: "bir menü, bir giriş ve bir grafik ekle", durum: { marka: "Moda Kahve", is: "kahve dükkânı" } });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.json.provider, "jev");
+    assert.deepEqual(r1.json.durum.bloklar.map((b) => b.bolum), ["ust", "giris", "grafik"]);
+    assert.equal(jev.requests.length, 1, "anlama sorusu yok, yalnızca parça seçimi");
+    assert.ok(r1.json.islemler.every((i) => i.secim && i.secim.gerekce.length));
+    const g = r1.json.durum.bloklar.find((b) => b.bolum === "grafik");
+    assert.equal(g.secim.kaynak, "jev");
+    jev.requests = [];
+    const r2 = await tuval({ komut: "ziyaretçiler bize kolayca ulaşabilsin", durum: r1.json.durum });
+    assert.ok(jev.requests[0].questions.tur_0 && jev.requests[0].questions.eylem_0, "tür ve eylem Jev'e soruldu");
+    assert.equal(r2.json.islemler[0].tur.kaynak, "jev");
+    assert.equal(typeof r2.json.islemler[0].tur.olasilik, "number");
+    // bozuk durum ve boş komut
+    assert.equal((await tuval({ komut: "", durum: {} })).status, 400);
+    const r3 = await tuval({ komut: "buton ekle", durum: { marka: "X", bloklar: [{ anahtar: "b1", bolum: "zararli" }, { anahtar: "b2", bolum: "butonlar", icerik: { birincil: { etiket: "A", adres: "javascript:alert(1)" } } }] } });
+    assert.equal(r3.status, 200);
+    assert.ok(!JSON.stringify(r3.json.durum).includes("javascript:"));
+    // Jev yoksa kurallar ve uyarı
+    env({ JEV_API_KEY: "", GEMINI_API_KEY: "" });
+    const r4 = await tuval({ komut: "bir grafik ekle", durum: {} });
+    assert.equal(r4.status, 200);
+    assert.match(r4.json.uyari, /kurallara göre/);
+    assert.equal(r4.json.durum.bloklar[0].secim.kaynak, "kural");
+  });
+
   await t("compose: yöntem ve boyut sınırları", async () => {
     assert.equal((await fetch(`${B}/api/compose`)).status, 405);
     const big = { content: { ...PRESETS.fatura.icerik, giris: { baslik: "x", metin: "a".repeat(70_000) } } };

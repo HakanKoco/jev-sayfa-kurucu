@@ -9,8 +9,8 @@
     "mock": "node test/mocks.mjs",
     "havuz": "node scripts/havuz.mjs",
     "build:css": "node scripts/build-css.mjs",
-    "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs && node test/ekler.test.mjs && node test/havuz-katalog.test.mjs",
-    "test:e2e": "node test/e2e.test.mjs && node test/garaj.e2e.mjs && node test/havuz.e2e.mjs"
+    "test": "node test/unit.test.mjs && node test/render.test.mjs && node test/api.test.mjs && node test/ekler.test.mjs && node test/havuz-katalog.test.mjs && node test/tuval.test.mjs",
+    "test:e2e": "node test/e2e.test.mjs && node test/garaj.e2e.mjs && node test/havuz.e2e.mjs && node test/tuval.e2e.mjs"
   },
   "devDependencies": {
     "@fontsource/anton": "^5.3.1",

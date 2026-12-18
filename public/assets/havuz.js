@@ -10,6 +10,7 @@ import { buildPage } from "/shared/render.js";
 import { ORNEK_ICERIK, ORNEK_GRAFIKLER } from "/shared/ornek-icerik.js";
 import { kisaKaynak } from "/assets/sayfa-araclari.js";
 import { havuzOgeleri, KATEGORILER, ornekIcerik, GENISLIK } from "/shared/havuz-katalog.js";
+import { onizlemeKur, onizlemeCss, izle, birak } from "/assets/onizleme.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, attrs = {}, ...children) {
@@ -27,80 +28,17 @@ function h(tag, attrs = {}, ...children) {
 
 const OGELER = havuzOgeleri({ HAVUZ, GRAFIK_ADAY, EKLER, DESENLER, tarif, kisaKaynak, YONLER });
 const DURUM = { kategori: "hepsi", ara: "", kutuphane: "", yon: "editoryal" };
-// Tailwind dosyası her önizlemeye bağlantıyla gelir (tarayıcı bir kez indirir); Charts.css ve Chart.js çizim betiği metin olarak gömülür
-const [charts, cizim] = await Promise.all(["/bilesen/charts/charts.min.css", "/shared/grafik-cizim.js"].map((u) => fetch(u).then((r) => (r.ok ? r.text() : ""))));
-const CSS = { tailwind: "", tailwindHref: "/bilesen/bilesenler.css", charts, cizim };
+const CSS = await onizlemeCss();
 
-// ---------------------------------------------------------------- önizleme kurma
-const kuyruk = [];
-let calisan = 0;
-const ESZAMAN = 3;
-function sirayaKoy(is) {
-  kuyruk.push(is);
-  pompa();
-}
-function pompa() {
-  while (calisan < ESZAMAN && kuyruk.length) {
-    const is = kuyruk.shift();
-    calisan++;
-    is().catch((e) => console.warn(e)).finally(() => { calisan--; pompa(); });
-  }
-}
-
-let sayac = 0;
-const cerceveler = new Map(); // belirteç → { iframe, yerlestir }
-window.addEventListener("message", (e) => {
-  const d = e.data;
-  if (!d || typeof d.havuz !== "number") return;
-  const c = cerceveler.get(d.havuz);
-  if (!c || e.source !== c.iframe.contentWindow) return;
-  c.yerlestir(Math.max(40, Math.min(4000, Number(d.h) || 0)));
-});
-
-/** Bileşeni tek bloklu bir sayfa olarak kurar; sayfa kendi yüksekliğini bildirir */
+/** Bileşeni tek bloklu bir sayfa olarak kurar (örnek içerik, seçili yön) */
 async function sayfaHtml(oge, yon) {
-  const ham = ornekIcerik(oge, ORNEK_ICERIK, ORNEK_GRAFIKLER);
-  const icerik = validateContent(ham);
+  const icerik = validateContent(ornekIcerik(oge, ORNEK_ICERIK, ORNEK_GRAFIKLER));
   const { html } = await buildPage("", icerik, { yon, bloklar: [{ anahtar: oge.bolum, bolum: oge.bolum, id: oge.id, zemin: "a" }] }, CSS, {});
   return html;
 }
-function olcer(belirtec) {
-  return `<script>(function(){var t=${belirtec};function s(){parent.postMessage({havuz:t,h:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*")}addEventListener("load",function(){s();setTimeout(s,700)});if(window.ResizeObserver)new ResizeObserver(s).observe(document.documentElement);document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(a)e.preventDefault()},true)})()</script>`;
-}
-
-/** Bir kutuya bileşenin önizlemesini kurar. kip: "kucuk" (kart) ya da "buyuk" (ayrıntı penceresi) */
-function onizlemeKur(kutu, oge, kip) {
-  kutu.replaceChildren(h("span", { class: "yukleniyor" }, "Çiziliyor…"));
-  const belirtec = ++sayac;
-  const V = GENISLIK[oge.bolum] || 1280;
-  const iframe = h("iframe", { title: `${oge.baslik} önizlemesi`, sandbox: "allow-scripts", loading: "eager", tabindex: kip === "kucuk" ? "-1" : null });
-  iframe.style.width = `${V}px`;
-  const yerlestir = (yukseklik) => {
-    const W = kutu.clientWidth;
-    if (!W) return;
-    const olcek = W / V;
-    iframe.style.height = `${yukseklik}px`;
-    iframe.style.transform = `scale(${olcek})`;
-    if (kip === "kucuk") {
-      const H = kutu.clientHeight;
-      iframe.style.top = `${Math.max(0, (H - yukseklik * olcek) / 2)}px`;
-    } else {
-      kutu.style.height = `${Math.ceil(yukseklik * olcek)}px`;
-    }
-  };
-  cerceveler.set(belirtec, { iframe, yerlestir });
-  iframe.style.height = "1100px";
+function onizle(kutu, oge, kip) {
   const yon = DURUM.yon;
-  let iptal = false; // kart görünümden çıktıysa sıradaki çizim yapılmaz
-  sirayaKoy(async () => {
-    if (iptal || !kutu.isConnected) return;
-    const html = await sayfaHtml(oge, yon);
-    if (iptal || !kutu.isConnected) return;
-    iframe.srcdoc = html.replace("</body>", `${olcer(belirtec)}\n</body>`);
-    kutu.replaceChildren(iframe);
-    yerlestir(1100);
-  });
-  return () => { iptal = true; cerceveler.delete(belirtec); kutu.replaceChildren(); };
+  return onizlemeKur(kutu, { baslik: oge.baslik, genislik: GENISLIK[oge.bolum] || 1280, html: () => sayfaHtml(oge, yon) }, kip);
 }
 
 function desenKur(kutu, oge, olcek = 1) {
@@ -114,13 +52,6 @@ function desenKur(kutu, oge, olcek = 1) {
 }
 
 // ---------------------------------------------------------------- kartlar
-const gozcu = new IntersectionObserver((girdiler) => {
-  for (const g of girdiler) {
-    const kart = g.target;
-    if (g.isIntersecting && !kart._kaldir) kart._kaldir = kart._kur();
-    else if (!g.isIntersecting && kart._kaldir) { kart._kaldir(); kart._kaldir = null; }
-  }
-}, { rootMargin: "700px 0px" });
 
 function kart(oge) {
   const kucuk = h("div", { class: "kucuk" });
@@ -131,7 +62,7 @@ function kart(oge) {
         h("b", {}, oge.baslik),
         h("small", {}, oge.alt),
         oge.rozetler.length ? h("div", { class: "rozetler" }, oge.rozetler.map((r) => h("span", { class: oge.bolum === "grafik" ? "grafik" : null }, r))) : null)));
-  li._kur = () => (oge.desen ? desenKur(kucuk, oge) : onizlemeKur(kucuk, oge, "kucuk"));
+  li._kurucu = () => (oge.desen ? desenKur(kucuk, oge) : onizle(kucuk, oge, "kucuk"));
   return li;
 }
 
@@ -144,7 +75,7 @@ function suz() {
 }
 
 function ciz() {
-  for (const el of $("kartlar").children) { gozcu.unobserve(el); el._kaldir?.(); }
+  for (const el of $("kartlar").children) birak(el);
   const liste = suz();
   const ul = $("kartlar");
   ul.replaceChildren();
@@ -163,7 +94,7 @@ function ciz() {
     }
     const k = kart(o);
     ul.append(k);
-    gozcu.observe(k);
+    izle(k, k._kurucu);
   }
 }
 
@@ -188,7 +119,7 @@ function detayAc(oge) {
   kutu.className = "detay-onizleme";
   kutu.style.backgroundImage = "";
   if (oge.desen) { kutu.style.height = "420px"; detayKaldir = desenKur(kutu, oge); }
-  else detayKaldir = onizlemeKur(kutu, oge, "buyuk");
+  else detayKaldir = onizle(kutu, oge, "buyuk");
   history.replaceState(null, "", `#${oge.id}`);
 }
 $("detayKapat").addEventListener("click", () => $("detay").close());
@@ -208,7 +139,6 @@ let araZaman = 0;
 $("ara").addEventListener("input", (e) => { clearTimeout(araZaman); araZaman = setTimeout(() => { DURUM.ara = e.target.value; ciz(); }, 160); });
 $("kutuphane").addEventListener("change", (e) => { DURUM.kutuphane = e.target.value; ciz(); });
 $("yon").addEventListener("change", (e) => { DURUM.yon = e.target.value; ciz(); });
-window.addEventListener("resize", () => { for (const c of cerceveler.values()) c.yerlestir(parseFloat(c.iframe.style.height) || 1100); });
 
 $("ozet").textContent = `Jev'in seçebildiği ${OGELER.length} hazır parça: ${OGELER.filter((o) => o.kategori === "grafik").length} grafik, ${OGELER.filter((o) => o.kategori === "desen").length} desen ve sayfa bölümleri. Hepsi açık kaynak kütüphanelerden geldi; önizlemeler örnek bir kahveci sitesinin yazılarıyla, seçtiğin tasarım yönünde çizilir. Bir parçaya tıklayınca büyük hâlini ve Jev'in onu hangi bilgilerle seçtiğini görürsün.`;
 
