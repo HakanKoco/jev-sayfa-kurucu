@@ -164,6 +164,11 @@ try {
   await m.waitForFunction(() => Number(document.body.dataset.onizleme || 0) > 0);
   const tasma = await m.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(tasma <= 0, `mobilde yatay taşma: ${tasma}px`);
+  assert.ok(await m.locator(".sahne").isVisible(), "mobilde önizleme görünür");
+  assert.ok((await m.locator(".sahne").boundingBox()).height > 300);
+  assert.doesNotMatch(await p.textContent("#neden"), /null|undefined/);
+  await m.setViewportSize({ width: 950, height: 900 });
+  assert.ok(await m.locator(".sahne").isVisible(), "orta genişlikte önizleme görünür");
   console.log("  ✓ kaldığı yerden devam, dar ekran");
   assert.deepEqual(errors, [], "konsol hatası yok");
   console.log("tuval e2e: geçti");

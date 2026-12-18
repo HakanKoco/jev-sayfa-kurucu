@@ -79,6 +79,10 @@
   .havuz-panel { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--cizgi); max-height: 70vh; }
   .hp-liste { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 }
+/* app.css dar ekranda gelişmiş kurucunun sekmeleri için .stage'i gizler; tuvalde önizleme hep görünür */
+@media (max-width: 960px) {
+  .tuval .stage.sahne { display: flex; }
+}
 @media (max-width: 860px) {
   .tuval { display: block; height: auto; }
   .defter { border-right: 0; }

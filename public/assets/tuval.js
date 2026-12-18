@@ -236,11 +236,12 @@ function nedenCiz() {
   if (!b) { $("neden").replaceChildren(h("p", { class: "hint" }, "Sayfada bir bloğa ya da soldaki bir seçime tıkla: o bloğun parçası, adayları ve gerekçesi burada görünür.")); return; }
   const c = byId[b.id];
   const s = b.secim;
-  $("neden").replaceChildren(
+  $("neden").replaceChildren(...[
     h("h3", {}, blokTarifi(b)),
     c ? h("div", { class: "secilen" }, h("span", {}, `${c.ad || tarif(c).split(";")[0]} · ${c.kutuphane}`), s?.olasilik != null ? oran(s.olasilik) : h("small", {}, s?.kaynak === "sen" ? "sen seçtin" : s?.kaynak === "tek" ? "tek uygun" : "kurala göre")) : null,
     s?.gerekce?.length ? h("ul", {}, s.gerekce.map((g) => h("li", {}, g))) : null,
-    b.ornekler?.length ? h("p", { class: "uyari-satir" }, "Bu blokta örnek yazı ya da veri var. Değiştirmek için ör. “başlığı “…” yap” ya da “grafiğin verisi: Ocak 10, Şubat 20” yaz.") : null);
+    b.ornekler?.length ? h("p", { class: "uyari-satir" }, "Bu blokta örnek yazı ya da veri var. Değiştirmek için ör. “başlığı “…” yap” ya da “grafiğin verisi: Ocak 10, Şubat 20” yaz.") : null,
+  ].filter(Boolean));
 }
 function kategoriSecenekleri() {
   const kat = S.kategori || "grafik";
